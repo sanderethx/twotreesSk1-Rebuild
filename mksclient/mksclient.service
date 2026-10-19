@@ -1,0 +1,22 @@
+[Unit]
+Description=TwoTrees SK1 screen client (mksclient)
+After=moonraker.service
+Wants=moonraker.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+# O mksclient precisa de root: /dev/mem (io), GPIO sysfs, wpa_cli,
+# systemctl restart, reboot/shutdown.
+User=root
+Environment=LD_LIBRARY_PATH=/opt/mksclient/lib
+ExecStart=/opt/mksclient/start.sh
+Restart=always
+RestartSec=2
+# /usr, /boot e /etc somente leitura para o mksclient e seus filhos:
+# bloqueia o "dpkg -i TT_UPDATE.deb" do pendrive (SYSTEM_UPDATE::deb_update)
+# sem afetar a tela.
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target
