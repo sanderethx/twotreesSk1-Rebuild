@@ -24,6 +24,7 @@ build() {
     make -C "$src" -j"$(nproc)" >/dev/null
     mkdir -p "$OUT/$name"
     cp "$src/out/$artifact" "$OUT/$name/"
+    [ -f "$src/out/klipper.dict" ] && cp "$src/out/klipper.dict" "$OUT/$name/"
     cp "$src/.config" "$OUT/$name/config.resolved"
     git -C "$src" describe --always --tags --dirty > "$OUT/$name/version.txt"
     echo "    $OUT/$name/$artifact ($(cat "$OUT/$name/version.txt"))"
