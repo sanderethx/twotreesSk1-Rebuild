@@ -16,8 +16,10 @@ APP=$HOME_MKS/Desktop/myfile/klipper_twotree_sk1
 [ "$(id -u)" = 0 ] || { echo "rode como root"; exit 1; }
 id mks >/dev/null
 
-# Dependências dos scripts de miniatura (gene4.py, simage_to_png.py)
-apt-get install -y --no-install-recommends python3-numpy python3-pil
+# Dependências: scripts de miniatura (gene4.py, simage_to_png.py) e comandos
+# que o mksclient chama no menu de Wi-Fi ("ifconfig wlan0" para ler o IP; sem
+# ele a tela fica presa na página de conexão)
+apt-get install -y --no-install-recommends python3-numpy python3-pil net-tools
 
 install -d "$OPT/lib" "$OPT/bin"
 install -m 0644 "$V"/lib/libboost_system.so.1.67.0 "$V"/lib/libpython3.7m.so.1.0 \
