@@ -11,9 +11,8 @@ Uso (Klipper parado):
   ~/klippy-env/bin/python flash_mainboard.py out/mainboard/klipper.bin
   sudo systemctl start klipper
 
-O nome que o bootloader procura (FIRMWARE_NAME) segue o arquivo distribuído
-pela TwoTrees (mks_skipr_mini.bin); confirmar antes do primeiro uso
-(docs/firmware.md).
+O nome que o bootloader procura (FIRMWARE_NAME) é o do procedimento oficial da
+TwoTrees: copiar mks_skipr_mini.bin para o cartão da placa-mãe e religar.
 """
 import glob
 import os

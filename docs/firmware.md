@@ -52,9 +52,15 @@ Depois de gravar, ele renomeia o arquivo para `.CUR`. É o mesmo esquema das
 placas Makerbase da Elegoo (`ZNP_ROBIN_NANO.bin`) e da QIDI (`X_4.bin`), que o
 Klipper já suporta.
 
-**Nome do arquivo:** `mks_skipr_mini.bin`, o nome do firmware distribuído pela
-TwoTrees. Confirmar no primeiro uso (o arquivo vira `mks_skipr_mini.CUR`) ou
-lendo o bootloader pelo modo DFU (método C).
+**Nome do arquivo:** `mks_skipr_mini.bin`, confirmado pelo tutorial oficial da
+TwoTrees (https://wiki.twotrees3d.com/en/3DPrinterSeries/SK1/Firmwarerefreshtutorial):
+o arquivo vai na raiz de um cartão TF, que entra no slot ao lado da USB-C
+"H-USB" (é preciso abrir a base da impressora); depois é só religar. Depois de
+gravado, o bootloader o renomeia para `mks_skipr_mini.CUR`.
+
+A TwoTrees fabricou duas variantes da SK1, identificadas pela primeira linha do
+`printer.cfg` de fábrica: `SK1_2.21704170L` ("L") e `SK1_2.23007221S` ("S").
+Esta configuração é da variante **S**.
 
 ### A. Remoto, sem tirar nada (recomendado depois do primeiro uso)
 
@@ -74,7 +80,7 @@ Cartão FAT32 com `out/mainboard/klipper.bin` renomeado para
 `mks_skipr_mini.bin`; desligar, inserir no slot M-TF, ligar. Conferir depois se
 virou `mks_skipr_mini.CUR`.
 
-### C. Modo DFU (plano B; também lê o bootloader)
+### C. Modo DFU (plano B, se o cartão não funcionar)
 
 Botões **BOOT0** e **RESET** (do MCU, ao lado do "H-RST" do host): segurar
 BOOT0, apertar RESET, soltar BOOT0. O STM32 aparece no próprio RK3328 como
@@ -82,7 +88,7 @@ BOOT0, apertar RESET, soltar BOOT0. O STM32 aparece no próprio RK3328 como
 
 ```bash
 dfu-util -l
-# ler o bootloader (32 KiB) para conferir o nome do arquivo: strings boot.bin
+# (opcional) cópia de segurança do bootloader de fábrica, 32 KiB
 dfu-util -a 0 -d 0483:df11 -s 0x08000000:32768 -U boot.bin
 # gravar o Klipper sem tocar no bootloader
 dfu-util -a 0 -d 0483:df11 -s 0x08008000:leave -D klipper.bin
