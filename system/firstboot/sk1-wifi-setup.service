@@ -1,8 +1,7 @@
 [Unit]
 Description=SK1: configura o Wi-Fi a partir de /boot/sk1-wifi.txt
-After=local-fs.target systemd-networkd.service
-Wants=systemd-networkd.service
-ConditionPathExists=/boot/sk1-wifi.txt
+After=local-fs.target
+Before=wpa_supplicant@wlan0.service
 
 [Service]
 Type=oneshot

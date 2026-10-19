@@ -43,4 +43,11 @@ install -m 644 "$REPO/system/firstboot/sk1-wifi-setup.service" /etc/systemd/syst
 [ -f /boot/sk1-wifi.txt ] || install -m 644 "$REPO/system/firstboot/sk1-wifi.txt" /boot/sk1-wifi.txt
 systemctl daemon-reload
 systemctl enable sk1-wifi-setup.service
+# Wi-Fi com wpa_supplicant e arquivo permanente (a rede escolhida na tela
+# sobrevive ao reboot). Instalações antigas tinham a rede no netplan: migra.
+if [ -f /etc/netplan/20-sk1-wifi.yaml ]; then
+    /usr/local/sbin/sk1-wifi-setup --migrate
+else
+    /usr/local/sbin/sk1-wifi-setup --init
+fi
 echo "Reinicie para aplicar os overlays."
