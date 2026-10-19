@@ -37,6 +37,17 @@ sudo systemctl start klipper
 Se o Klipper da toolhead não responder, entrar no Katapult com **duplo clique em
 Reset** e repetir a segunda linha.
 
+**Na primeira gravação (feita em 2026-10-19)** o Katapult não ficou esperando
+sozinho: os restos do firmware de fábrica em `0x10004000` pareciam um programa
+válido. Foi preciso o **duplo clique em Reset** (LED vermelho piscando = Katapult
+esperando) antes do `flashtool.py ... -f klipper.bin`. Com o Klipper novo
+gravado, as atualizações usam `-r` (o próprio Klipper chama o Katapult).
+
+Backup do firmware de fábrica da toolhead (flash inteira, 1 MB):
+`Arquivos Originais/toolhead-fabrica-rp2040.bin`
+(SHA-256 `8e506e47...0d3a7`). Para voltar: modo BOOT e
+`picotool load -x toolhead-fabrica-rp2040.bin -t bin -o 0x10000000`.
+
 ### Plano B (sem Katapult)
 
 `build_fw.sh toolhead-nobootloader` gera `klipper.uf2`; gravar pelo modo BOOT
