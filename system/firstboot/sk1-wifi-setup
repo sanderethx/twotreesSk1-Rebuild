@@ -29,6 +29,9 @@ umask 077
     echo "  wifis:"
     echo "    wlan0:"
     echo "      dhcp4: yes"
+    # Identifica-se no DHCP pelo MAC (como o sistema de fábrica), e não pelo
+    # DUID padrão do networkd: reservas de IP por MAC em firewalls dependem disso
+    echo "      dhcp-identifier: mac"
     echo "      access-points:"
     if [ -n "$psk" ]; then
         echo "        \"$(yaml_str "$ssid")\":"
