@@ -1,3 +1,5 @@
+# Tudo em LF: os arquivos vão para Linux (impressora)
+* text=auto eol=lf
 *.sh text eol=lf
 *.py text eol=lf
 *.config text eol=lf
