@@ -13,6 +13,11 @@ Environment=LD_LIBRARY_PATH=/opt/mksclient/lib
 ExecStart=/opt/mksclient/start.sh
 Restart=always
 RestartSec=2
+# A thread handle_preview do mksclient espera em laço vazio, sem pausa
+# (while (start_thumbs == 0) {}), e ocupa um núcleo inteiro (também na fábrica).
+# Prioridade baixa: o Klipper sempre tem preferência na CPU.
+Nice=10
+CPUWeight=20
 # /usr, /boot e /etc somente leitura para o mksclient e seus filhos:
 # bloqueia o "dpkg -i TT_UPDATE.deb" do pendrive (SYSTEM_UPDATE::deb_update)
 # sem afetar a tela.
