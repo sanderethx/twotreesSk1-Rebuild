@@ -136,7 +136,11 @@ as_mks "cp $PD/config/printer.cfg $H/printer.cfg.bak"
 # ---------------------------------------------------------------------------
 step "Klipper"
 clone $KLIPPER_REPO $H/klipper
-checkout_latest_tag $H/klipper
+# Klipper no master (ver [update_manager klipper] no moonraker.conf): a v0.13.0
+# não instala no Python 3.13 do Debian 13
+sudo -u $U git -C $H/klipper checkout -q master
+sudo -u $U git -C $H/klipper reset -q --hard origin/master
+echo "  klipper: master $(sudo -u $U git -C $H/klipper describe --tags --always)"
 as_mks "[ -d $H/klippy-env ] || python3 -m venv $H/klippy-env"
 as_mks "$H/klippy-env/bin/pip install -q --upgrade pip"
 as_mks "$H/klippy-env/bin/pip install -q -r $H/klipper/scripts/klippy-requirements.txt"

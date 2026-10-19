@@ -62,7 +62,7 @@ sudo reboot
 
 O `install.sh` copia o repositório para `/home/mks/sk1` e:
 - confere os ajustes da placa (`system/board-setup.sh`);
-- instala Klipper e Moonraker na última versão estável (tag), Mainsail (release
+- instala Klipper (master), Moonraker na última versão estável (tag), Mainsail (release
   estável), timelapse, Katapult (ferramenta) e Shake&Tune;
 - cria `~/printer_data` com a configuração deste repositório e os links antigos
   que a tela usa (`~/klipper_config`, `~/klipper_logs`, `~/gcode_files`);

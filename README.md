@@ -20,8 +20,8 @@ Começar por `docs/instalacao.md`.
 ## Decisões principais
 
 - **Sistema:** Armbian oficial `mkspi`, Debian 13 trixie mínimo, kernel 6.18,
-  com overlay `rockchip-rk3328-uart1` (`ttyS1` = tela). `ttyS0` = toolhead.
-- **Klipper/Moonraker/Mainsail:** upstream, sem modificações. O Moonraker de
+  com os overlays `rk3328-mkspi-disable-lcd-spi` (`ttyS1` = tela) e `sk1` (Wi-Fi, SPI). `ttyS0` = toolhead.
+- **Klipper/Moonraker/Mainsail:** upstream, sem modificações. Moonraker e Mainsail na última versão estável; o Klipper segue o `master` (a v0.13.0 não instala no Python 3.13 do Debian 13). O Moonraker de
   fábrica tinha patches (`gimage`/`simage`, cópia do pendrive), mas a tela não os usa.
 - **Placa-mãe** (STM32F401, cristal 8 MHz, bootloader de 32 KiB, USB): ver
   `firmware/mainboard-stm32f401.config`.
