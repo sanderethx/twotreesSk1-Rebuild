@@ -204,6 +204,9 @@ if [ $WITH_SHAKETUNE = 1 ]; then
     step "Shake&Tune (instalador oficial)"
     clone $SHAKETUNE_REPO $H/klippain_shaketune
     as_mks "$H/klippain_shaketune/install.sh"
+    # O link criado pelo instalador deixaria o Klipper "dirty"
+    grep -qx 'klippy/extras/shaketune' $H/klipper/.git/info/exclude || \
+        echo 'klippy/extras/shaketune' >> $H/klipper/.git/info/exclude
     if [ ! -f $PD/config/sk1/shaketune.cfg ]; then
         as_mks "printf '# Shake&Tune: diagnóstico de correias e ressonância (usa o ADXL345)\n[shaketune]\n' > $PD/config/sk1/shaketune.cfg"
     fi
