@@ -39,8 +39,12 @@ umask 077
 } > "$OUT"
 
 if netplan generate; then
-    netplan apply
-    echo "sk1-wifi-setup: rede \"$ssid\" configurada"
+    if [ -e /sys/class/net/wlan0 ] && netplan apply; then
+        echo "sk1-wifi-setup: rede \"$ssid\" configurada e aplicada"
+    else
+        echo "sk1-wifi-setup: rede \"$ssid\" salva em $OUT, mas a interface wlan0" \
+             "não está pronta; vale quando o Wi-Fi subir (ver journalctl -k | grep brcmf)"
+    fi
 else
     echo "sk1-wifi-setup: netplan recusou a configuração; arquivo mantido para correção"
     rm -f "$OUT"

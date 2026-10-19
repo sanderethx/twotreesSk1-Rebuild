@@ -112,9 +112,9 @@ def edit_root(part, stage):
             elif m.isdir():
                 dirs.add("/opt/sk1/" + m.name.rstrip("/"))
     dirs.add("/opt/sk1")
-    for ext in ("bin", "txt"):
-        add_file(f"{REPO}/system/wifi/brcmfmac43430-sdio.{ext}",
-                 f"/usr/lib/firmware/brcm/{FW_NAME}.{ext}", 0o644)
+    # Só a calibração de fábrica; o .bin vem do armbian-firmware (ver board-setup.sh)
+    add_file(f"{REPO}/system/wifi/brcmfmac43430-sdio.txt",
+             f"/usr/lib/firmware/brcm/{FW_NAME}.txt", 0o644)
     add_file(f"{REPO}/system/firstboot/sk1-wifi-setup", "/usr/local/sbin/sk1-wifi-setup", 0o755)
     add_file(f"{REPO}/system/firstboot/sk1-wifi-setup.service",
              "/etc/systemd/system/sk1-wifi-setup.service", 0o644)

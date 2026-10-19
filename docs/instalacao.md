@@ -21,7 +21,7 @@ Armbian conferida) com os ajustes da SK1 já gravados:
 | `/boot/armbianEnv.txt` | `overlays=rk3328-mkspi-disable-lcd-spi` (desliga a LCD SPI da MKS PI e ativa a UART1 da tela) e `user_overlays=sk1` |
 | `/boot/overlay-user/sk1.dtbo` | Wi-Fi AP6212 na SDIO1 e SPI0 como na fábrica (`system/sk1.dts`) |
 | `/boot/sk1-wifi.txt` | nome e senha do Wi-Fi (você preenche) |
-| `/usr/lib/firmware/brcm/` | firmware do AP6212 |
+| `/usr/lib/firmware/brcm/` | calibração do AP6212 (o firmware em si vem do Armbian) |
 | serviço `sk1-wifi-setup` | aplica o `sk1-wifi.txt` no boot e apaga a senha do cartão |
 | `/opt/sk1` | este repositório |
 

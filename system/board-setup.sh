@@ -30,10 +30,13 @@ rm -f /boot/overlay-user/sk1-wifi.dtbo
 set_list user_overlays sk1 sk1-wifi
 grep -E '^(overlay_prefix|overlays|user_overlays)=' $ENV
 
-for ext in bin txt; do
-    install -m 644 "$REPO/system/wifi/brcmfmac43430-sdio.$ext" \
-        "/lib/firmware/brcm/brcmfmac43430-sdio.mks,rk3328-mkspi.$ext"
-done
+# Firmware do AP6212: usa o .bin e o .clm_blob do pacote armbian-firmware
+# (7.45.98.118, um par coerente). O .bin de fábrica (7.45.77.0) trava com esse
+# clm_blob ("firmware trap in dongle"). Só a calibração (.txt) de fábrica fica
+# com o nome da placa, para não depender de mudanças no pacote.
+rm -f "/lib/firmware/brcm/brcmfmac43430-sdio.mks,rk3328-mkspi.bin"
+install -m 644 "$REPO/system/wifi/brcmfmac43430-sdio.txt" \
+    "/lib/firmware/brcm/brcmfmac43430-sdio.mks,rk3328-mkspi.txt"
 
 install -m 755 "$REPO/system/firstboot/sk1-wifi-setup" /usr/local/sbin/sk1-wifi-setup
 install -m 644 "$REPO/system/firstboot/sk1-wifi-setup.service" /etc/systemd/system/
