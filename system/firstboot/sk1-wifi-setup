@@ -65,6 +65,8 @@ ClientIdentifier=mac
 RouteMetric=600
 EOF
     fi
+    # Legível pelo systemd-networkd (usuário systemd-network); não tem senha
+    chmod 644 "$NET"
     # Wi-Fi sai do netplan
     rm -f "$OLD_NETPLAN"
     rm -rf /etc/systemd/network/10-netplan-wlan0.network.d
