@@ -1,0 +1,58 @@
+#!/bin/bash
+# Lê /boot/sk1-wifi.txt (editável no Windows) e configura o Wi-Fi via netplan.
+# Depois de aplicar, regrava o arquivo sem a senha.
+set -u
+CONF=/boot/sk1-wifi.txt
+OUT=/etc/netplan/20-sk1-wifi.yaml
+TEMPLATE=/opt/sk1/system/firstboot/sk1-wifi.txt
+
+[ -f "$CONF" ] || exit 0
+get() { sed -n "s/^$1=//p" "$CONF" | tr -d '\r' | head -1; }
+ssid=$(get SSID); psk=$(get SENHA); pais=$(get PAIS)
+[ -n "$ssid" ] || exit 0
+pais=${pais:-BR}
+
+# Aspas e barras escapadas para string YAML entre aspas duplas
+yaml_str() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
+
+# País (canais permitidos): parâmetro do cfg80211, vale a partir do próximo boot
+case "$pais" in
+    [A-Z][A-Z]) echo "options cfg80211 ieee80211_regdom=$pais" > /etc/modprobe.d/sk1-regdom.conf ;;
+esac
+
+umask 077
+{
+    echo "# Gerado por sk1-wifi-setup a partir de $CONF"
+    echo "network:"
+    echo "  version: 2"
+    echo "  renderer: networkd"
+    echo "  wifis:"
+    echo "    wlan0:"
+    echo "      dhcp4: yes"
+    echo "      access-points:"
+    if [ -n "$psk" ]; then
+        echo "        \"$(yaml_str "$ssid")\":"
+        echo "          password: \"$(yaml_str "$psk")\""
+    else
+        echo "        \"$(yaml_str "$ssid")\": {}"
+    fi
+} > "$OUT"
+
+if netplan generate; then
+    netplan apply
+    echo "sk1-wifi-setup: rede \"$ssid\" configurada"
+else
+    echo "sk1-wifi-setup: netplan recusou a configuração; arquivo mantido para correção"
+    rm -f "$OUT"
+    exit 1
+fi
+
+# Remove a senha do cartão (a partição de boot é FAT e legível por qualquer um)
+{
+    if [ -f "$TEMPLATE" ]; then sed '/^SSID=/,$d' "$TEMPLATE"; fi
+    echo "# Configurado em $(date '+%Y-%m-%d %H:%M'): rede \"$ssid\""
+    echo "SSID="
+    echo "SENHA="
+    echo "PAIS=$pais"
+} | sed 's/$/\r/' > "$CONF.new" && mv "$CONF.new" "$CONF"
+sync

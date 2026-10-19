@@ -1,8 +1,9 @@
 #!/bin/bash
 # Instala o sistema da TwoTrees SK1 num Armbian (mkspi, Debian 13) recém-gravado.
 #
-# Uso, como root, com este repositório em /home/mks/sk1:
-#   sudo /home/mks/sk1/scripts/install.sh [--no-shaketune] [--restore DIR]
+# Uso, como root (na imagem preparada o repositório vem em /opt/sk1 e é
+# copiado para /home/mks/sk1):
+#   sudo /opt/sk1/scripts/install.sh [--no-shaketune] [--restore DIR]
 #
 #   --restore DIR   pasta com os arquivos salvos da instalação antiga
 #                   (saved_variables.cfg); opcional
@@ -26,6 +27,7 @@ TIMELAPSE_REPO=https://github.com/mainsail-crew/moonraker-timelapse.git
 SHAKETUNE_REPO=https://github.com/Frix-x/klippain-shaketune.git
 MAINSAIL_ZIP=https://github.com/mainsail-crew/mainsail/releases/latest/download/mainsail.zip
 
+ARGS=("$@")
 while [ $# -gt 0 ]; do
     case "$1" in
         --no-shaketune) WITH_SHAKETUNE=0 ;;
@@ -56,7 +58,6 @@ step "Verificações"
 [ "$(id -u)" = 0 ] || { echo "Rode como root (sudo)."; exit 1; }
 [ "$(uname -m)" = aarch64 ] || { echo "Esperado aarch64 (MKS PI)."; exit 1; }
 [ -f /boot/armbianEnv.txt ] || { echo "Não parece Armbian (/boot/armbianEnv.txt)."; exit 1; }
-[ "$REPO" = "$H/sk1" ] || { echo "Coloque o repositório em $H/sk1 (está em $REPO)."; exit 1; }
 
 # ---------------------------------------------------------------------------
 step "Usuário $U"
@@ -64,6 +65,14 @@ if ! id $U >/dev/null 2>&1; then
     adduser --disabled-password --gecos "" $U
     echo "Defina a senha do usuário $U:"
     passwd $U
+fi
+# O repositório mora em ~mks/sk1 (o twotrees_compat e o mksclient apontam para lá)
+if [ "$REPO" != "$H/sk1" ]; then
+    install -d -o $U -g $U $H/sk1
+    cp -a "$REPO/." $H/sk1/
+    chown -R $U:$U $H/sk1
+    echo "  repositório copiado de $REPO para $H/sk1"
+    exec "$H/sk1/scripts/install.sh" "${ARGS[@]}"
 fi
 usermod -aG sudo,dialout,tty,video $U
 chmod 755 $H          # nginx (www-data) precisa ler ~/mainsail
@@ -79,19 +88,6 @@ chmod 440 /etc/sudoers.d/90-sk1-install
 trap 'rm -f /etc/sudoers.d/90-sk1-install' EXIT
 
 # ---------------------------------------------------------------------------
-step "UART1 (tela em /dev/ttyS1)"
-OVL=/boot/dtb/rockchip/overlay/rockchip-rk3328-uart1.dtbo
-[ -f "$OVL" ] || { echo "Overlay não encontrado: $OVL"; exit 1; }
-ENV=/boot/armbianEnv.txt
-grep -q '^overlay_prefix=' $ENV || echo "overlay_prefix=rockchip" >> $ENV
-if grep -q '^overlays=' $ENV; then
-    grep -qE '^overlays=.*\brk3328-uart1\b' $ENV || sed -i 's/^overlays=\(.*\)/overlays=\1 rk3328-uart1/' $ENV
-else
-    echo "overlays=rk3328-uart1" >> $ENV
-fi
-grep -E '^overlay' $ENV
-
-# ---------------------------------------------------------------------------
 step "Pacotes do sistema"
 apt-get update
 apt-get install -y --no-install-recommends \
@@ -105,22 +101,9 @@ apt-get install -y --no-install-recommends \
     python3-numpy python3-pil
 
 # ---------------------------------------------------------------------------
-step "Wi-Fi da placa (AP6212/BCM43430 em SDIO1)"
-# O DTB "mkspi" do Armbian não ativa a SDIO1; o overlay replica o DTB de fábrica
-install -d /boot/overlay-user
-dtc -@ -q -I dts -O dtb -o /boot/overlay-user/sk1-wifi.dtbo "$REPO/system/sk1-wifi.dts"
-if grep -q '^user_overlays=' $ENV; then
-    grep -qE '^user_overlays=.*\bsk1-wifi\b' $ENV || sed -i 's/^user_overlays=\(.*\)/user_overlays=\1 sk1-wifi/' $ENV
-else
-    echo "user_overlays=sk1-wifi" >> $ENV
-fi
-# Firmware do módulo, com o nome específico da placa (não é sobrescrito pelo
-# pacote armbian-firmware): brcmfmac43430-sdio.<compatible>.{bin,txt}
-for ext in bin txt; do
-    install -m 644 "$REPO/system/wifi/brcmfmac43430-sdio.$ext" \
-        "/lib/firmware/brcm/brcmfmac43430-sdio.mks,rk3328-mkspi.$ext"
-done
-grep -E '^user_overlays' $ENV
+step "Placa SK1: tela (UART1), Wi-Fi (AP6212) e SPI"
+# Já vem pronto na imagem gerada por scripts/build_image.py; aqui só confere.
+"$REPO/system/board-setup.sh" "$REPO"
 
 # ---------------------------------------------------------------------------
 step "Estrutura printer_data e caminhos antigos que a tela usa"

@@ -1,0 +1,12 @@
+[Unit]
+Description=SK1: configura o Wi-Fi a partir de /boot/sk1-wifi.txt
+After=local-fs.target systemd-networkd.service
+Wants=systemd-networkd.service
+ConditionPathExists=/boot/sk1-wifi.txt
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/sk1-wifi-setup
+
+[Install]
+WantedBy=multi-user.target
