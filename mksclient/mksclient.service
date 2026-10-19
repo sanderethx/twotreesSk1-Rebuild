@@ -13,9 +13,9 @@ Environment=LD_LIBRARY_PATH=/opt/mksclient/lib
 ExecStart=/opt/mksclient/start.sh
 Restart=always
 RestartSec=2
-# A thread handle_preview do mksclient espera em laço vazio, sem pausa
-# (while (start_thumbs == 0) {}), e ocupa um núcleo inteiro (também na fábrica).
-# Prioridade baixa: o Klipper sempre tem preferência na CPU.
+# Prioridade baixa: o Klipper sempre tem preferência na CPU. No binário
+# original, a thread handle_preview girava sem pausa e ocupava um núcleo
+# inteiro; o binário instalado é corrigido por patch_mksclient.py.
 Nice=10
 CPUWeight=20
 # /usr, /boot e /etc somente leitura para o mksclient e seus filhos:

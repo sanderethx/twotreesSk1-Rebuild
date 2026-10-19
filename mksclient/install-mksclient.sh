@@ -28,7 +28,8 @@ install -m 0755 "$HERE/start.sh" "$OPT/start.sh"
 
 # Caminhos fixos dentro do binário
 install -d -o mks -g mks "$APP/build" "$HOME_MKS/simage_space"
-install -m 0755 -o mks -g mks "$V/app/mksclient" "$APP/build/mksclient"
+# Binário corrigido (laço sem pausa da handle_preview; ver patch_mksclient.py)
+install -m 0755 -o mks -g mks "$V/app/mksclient-patched" "$APP/build/mksclient"
 install -m 0644 -o mks -g mks "$V/app/script.py" "$APP/build/script.py"
 [ -f "$APP/build/database.db" ] || \
     install -m 0664 -o mks -g mks "$V/app/database.db" "$APP/build/database.db"
