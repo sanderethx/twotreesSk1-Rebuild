@@ -9,8 +9,8 @@ Klipper, Moonraker e Mainsail atuais, mantendo a tela original.
 | `firmware/` | Configs versionadas dos firmwares e `build_fw.sh` |
 | `mksclient/` | Tela: binário original + bibliotecas antigas isoladas + serviço |
 | `config/` | `printer.cfg` dividido por assunto + `moonraker.conf` |
-| `system/` | Overlay do Wi-Fi (AP6212 em SDIO1) e firmware do módulo |
-| `scripts/` | `install.sh` (sistema completo), `harden.sh`, nginx do Mainsail |
+| `system/` | Overlay da placa (tela, Wi-Fi AP6212, SPI), firmware do Wi-Fi, serviço de Wi-Fi do primeiro boot |
+| `scripts/` | `build_image.py` (imagem do cartão), `install.sh`, `harden.sh`, nginx do Mainsail |
 | `keys/` | Chave pública SSH autorizada no usuário `mks` |
 | `tests/` | Klipper em modo simulação com a configuração e o módulo |
 | `docs/` | `instalacao.md`, `firmware.md`, `toolhead.md` |

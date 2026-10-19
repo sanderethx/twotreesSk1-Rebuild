@@ -10,47 +10,65 @@ Se algo der errado, basta recolocar o eMMC.
 - O firmware de fábrica da toolhead ainda **não** foi copiado: fazer isso antes de
   gravar a toolhead (ver `firmware.md`).
 
-## 1. Gravar o Armbian no microSD
+## 1. Gravar a imagem preparada no microSD
 
-- Imagem oficial: Armbian `mkspi`, Debian 13 (trixie), minimal, kernel `current`
-  (https://www.armbian.com/mks-pi/ → `Trixie_current_minimal`).
-- Conferir o SHA-256 e gravar com balenaEtcher ou Armbian Imager.
+Imagem: `../imagem/sk1-armbian-trixie-AAAAMMDD.img` (+ `.sha256`).
+É a imagem oficial do Armbian `mkspi` (Debian 13, kernel 6.18, assinatura do
+Armbian conferida) com os ajustes da SK1 já gravados:
 
-## 2. Primeiro boot
+| Onde | O quê |
+|---|---|
+| `/boot/armbianEnv.txt` | `overlays=rk3328-mkspi-disable-lcd-spi` (desliga a LCD SPI da MKS PI e ativa a UART1 da tela) e `user_overlays=sk1` |
+| `/boot/overlay-user/sk1.dtbo` | Wi-Fi AP6212 na SDIO1 e SPI0 como na fábrica (`system/sk1.dts`) |
+| `/boot/sk1-wifi.txt` | nome e senha do Wi-Fi (você preenche) |
+| `/usr/lib/firmware/brcm/` | firmware do AP6212 |
+| serviço `sk1-wifi-setup` | aplica o `sk1-wifi.txt` no boot e apaga a senha do cartão |
+| `/opt/sk1` | este repositório |
+
+Gravar com balenaEtcher (ou Armbian Imager / Win32DiskImager).
+
+## 2. Configurar o Wi-Fi (no Windows)
+
+1. Depois de gravar, retire e recoloque o cartão no PC. Aparece uma unidade
+   chamada **ARMBI_BOOT**.
+2. Abra `sk1-wifi.txt` no Bloco de Notas, preencha `SSID=` e `SENHA=` e salve.
+3. Ejete o cartão.
+
+A senha nunca passa por outro lugar: ela vai do cartão direto para a configuração
+do sistema e é apagada do `sk1-wifi.txt` no primeiro boot. Para trocar de rede
+depois, edite o arquivo de novo e reinicie.
+
+## 3. Primeiro boot
 
 1. Desligar a impressora, retirar o módulo eMMC da MKS PI e inserir o microSD.
-2. **Rede no primeiro boot:** o Wi-Fi da SK1 (AP6212 em SDIO) só funciona depois
-   do overlay `system/sk1-wifi.dts`. Opções:
-   - cabo de rede na porta Ethernet (PHY interno de 100M, já ativo no DTB do Armbian); ou
-   - preparar a imagem no PC com o overlay e o firmware já incluídos (a fazer).
-3. Entrar por SSH como `root` (senha inicial do Armbian: `1234`), concluir o
-   assistente e criar o usuário **`mks`**.
+2. Ligar e aguardar ~2 minutos (o primeiro boot expande a partição).
+3. Achar o IP no roteador (o Wi-Fi da placa é o mesmo; o roteador costuma
+   repetir o IP de antes, `192.168.1.100`).
+4. `ssh root@IP` (senha inicial do Armbian: `1234`). O assistente pede uma
+   senha nova para o root e cria um usuário: crie o **`mks`**.
 
-## 3. Instalar
+## 4. Instalar
 
 ```bash
-# do PC, copiar o repositório para a impressora
-scp -r sk1 mks@IP:/home/mks/sk1
-# na impressora
-sudo /home/mks/sk1/scripts/install.sh
+sudo /opt/sk1/scripts/install.sh
 sudo reboot
 ```
 
-O `install.sh`:
-- ativa a UART1 (tela) e o Wi-Fi (overlay + firmware do AP6212);
+O `install.sh` copia o repositório para `/home/mks/sk1` e:
+- confere os ajustes da placa (`system/board-setup.sh`);
 - instala Klipper e Moonraker na última versão estável (tag), Mainsail (release
   estável), timelapse, Katapult (ferramenta) e Shake&Tune;
 - cria `~/printer_data` com a configuração deste repositório e os links antigos
   que a tela usa (`~/klipper_config`, `~/klipper_logs`, `~/gcode_files`);
 - liga o `twotrees_compat` ao Klipper sem alterar o repositório dele;
-- instala a tela (`mksclient`) e roda `harden.sh`.
+- instala a tela (`mksclient`) e roda `harden.sh` (SSH passa a aceitar só a chave).
 
-## 4. Firmwares
+## 5. Firmwares
 
 Ver `firmware.md`. Até gravar as placas, o Klipper novo não conecta a elas
 (a versão do firmware precisa ser a mesma do Klipper).
 
-## 5. Conferir
+## 6. Conferir
 
 - Mainsail em `http://IP/`, Klipper "Ready", temperaturas dos 3 processadores.
 - Tela: página inicial, temperaturas, mover eixos, lista de arquivos.
@@ -60,3 +78,12 @@ Ver `firmware.md`. Até gravar as placas, o Klipper novo não conecta a elas
 
 Desligar, tirar o microSD e recolocar o eMMC. Se as placas já tiverem firmware
 novo, regravar os de fábrica (ver `firmware.md`).
+
+## Gerar a imagem de novo
+
+Depois de mudar o repositório (e commitar), no Ubuntu/WSL com `pyfatfs`,
+`e2fsprogs`, `dtc` e `git`:
+
+```bash
+python3 scripts/build_image.py Armbian_..._Mkspi_trixie_current_..._minimal.img sk1.img
+```
