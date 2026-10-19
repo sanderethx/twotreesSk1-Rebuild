@@ -42,19 +42,58 @@ Reset** e repetir a segunda linha.
 `build_fw.sh toolhead-nobootloader` gera `klipper.uf2`; gravar pelo modo BOOT
 (passos 1, 2 e copiar o `.uf2`).
 
-## Placa-mãe (STM32F401, bootloader de 32 KiB em 0x08000000)
+## Placa-mãe (MKS SKIPR Mini V1.0, STM32F401)
 
-O firmware começa em `0x08008000`; o bootloader de fábrica fica intacto.
+Placa única "TWO TREES T1 V1.0": host RK3328 + microcontrolador STM32 na mesma
+placa, ligados por USB interna (PA11/PA12). O bootloader de fábrica ocupa 32 KiB
+(`0x08000000`) e grava o firmware em `0x08008000` a partir do cartão **M-TF**
+do microcontrolador (SPI2: SCK PB13, MISO PB14, MOSI PB15, CS PB12, detecção PC6).
+Depois de gravar, ele renomeia o arquivo para `.CUR`. É o mesmo esquema das
+placas Makerbase da Elegoo (`ZNP_ROBIN_NANO.bin`) e da QIDI (`X_4.bin`), que o
+Klipper já suporta.
 
-**Método a confirmar na placa.** O nome do arquivo de fábrica
-(`mks_skipr_mini.bin`) indica o método Makerbase: copiar o firmware com esse
-nome para um cartão na própria placa-mãe e religar.
+**Nome do arquivo:** `mks_skipr_mini.bin`, o nome do firmware distribuído pela
+TwoTrees. Confirmar no primeiro uso (o arquivo vira `mks_skipr_mini.CUR`) ou
+lendo o bootloader pelo modo DFU (método C).
 
-1. Verificar se a placa-mãe tem slot de cartão próprio (diferente do microSD da MKS PI).
-2. Se tiver: cartão FAT32, `out/mainboard/klipper.bin` renomeado para
-   `mks_skipr_mini.bin`, religar e conferir se o arquivo foi renomeado/consumido.
-3. Se não tiver: modo DFU do STM32 (BOOT0 + USB), gravando em `0x08008000`:
-   `dfu-util -a 0 -d 0483:df11 -s 0x08008000:leave -D klipper.bin`.
+### A. Remoto, sem tirar nada (recomendado depois do primeiro uso)
 
-Voltar ao firmware de fábrica: o mesmo método com
-`Arquivos Originais/mks_skipr_mini.bin`.
+`firmware/flash_mainboard.py` registra a SK1 na ferramenta oficial do Klipper
+(`scripts/spi_flash`), que escreve o arquivo no cartão M-TF pela própria USB e
+reinicia a placa no bootloader. Exige um cartão no slot M-TF.
+
+```bash
+sudo systemctl stop klipper
+~/klippy-env/bin/python ~/sk1/firmware/flash_mainboard.py ~/sk1/firmware/out/mainboard/klipper.bin
+sudo systemctl start klipper
+```
+
+### B. Cartão no slot M-TF (manual)
+
+Cartão FAT32 com `out/mainboard/klipper.bin` renomeado para
+`mks_skipr_mini.bin`; desligar, inserir no slot M-TF, ligar. Conferir depois se
+virou `mks_skipr_mini.CUR`.
+
+### C. Modo DFU (plano B; também lê o bootloader)
+
+Botões **BOOT0** e **RESET** (do MCU, ao lado do "H-RST" do host): segurar
+BOOT0, apertar RESET, soltar BOOT0. O STM32 aparece no próprio RK3328 como
+`0483:df11`:
+
+```bash
+dfu-util -l
+# ler o bootloader (32 KiB) para conferir o nome do arquivo: strings boot.bin
+dfu-util -a 0 -d 0483:df11 -s 0x08000000:32768 -U boot.bin
+# gravar o Klipper sem tocar no bootloader
+dfu-util -a 0 -d 0483:df11 -s 0x08008000:leave -D klipper.bin
+```
+
+### Voltar ao firmware de fábrica
+
+Qualquer método acima com `Arquivos Originais/mks_skipr_mini.bin`.
+
+## Console de recuperação (USB-C "H-USB")
+
+A USB-C ao lado do slot M-TF é um conversor USB-serial ligado à UART2 do
+RK3328 (console do Armbian, 1500000 baud). Com um cabo USB-C no PC dá para
+entrar no sistema mesmo sem rede (PuTTY: Serial, porta COM, 1500000).
