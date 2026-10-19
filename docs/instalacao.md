@@ -27,6 +27,12 @@ Armbian conferida) com os ajustes da SK1 já gravados:
 
 Gravar com balenaEtcher (ou Armbian Imager / Win32DiskImager).
 
+**Não grave a partir de uma pasta do OneDrive** (a "Área de Trabalho" é do
+OneDrive): o gravador do balenaEtcher roda como administrador e falha ao ler
+arquivos sincronizados ("The writer process ended unexpectedly"). Copie a
+imagem para uma pasta local, como `Downloads`, e confira o SHA-256 antes:
+`Get-FileHash arquivo.img -Algorithm SHA256` no PowerShell.
+
 ## 2. Configurar o Wi-Fi (no Windows)
 
 1. Depois de gravar, retire e recoloque o cartão no PC. Aparece uma unidade
