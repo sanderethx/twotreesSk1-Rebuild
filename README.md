@@ -8,9 +8,14 @@ Klipper, Moonraker e Mainsail atuais, mantendo a tela original.
 | `klipper/extras/twotrees_compat.py` | Compatibilidade com a tela, **sem editar o Klipper** (substitui o patch de fábrica) |
 | `firmware/` | Configs versionadas dos firmwares e `build_fw.sh` |
 | `mksclient/` | Tela: binário original + bibliotecas antigas isoladas + serviço |
-| `config/` | `printer.cfg` dividido por assunto |
-| `scripts/` | Instalação e ajustes do sistema |
-| `docs/` | Procedimentos (gravação de firmware, recuperação) |
+| `config/` | `printer.cfg` dividido por assunto + `moonraker.conf` |
+| `system/` | Overlay do Wi-Fi (AP6212 em SDIO1) e firmware do módulo |
+| `scripts/` | `install.sh` (sistema completo), `harden.sh`, nginx do Mainsail |
+| `keys/` | Chave pública SSH autorizada no usuário `mks` |
+| `tests/` | Klipper em modo simulação com a configuração e o módulo |
+| `docs/` | `instalacao.md`, `firmware.md`, `toolhead.md` |
+
+Começar por `docs/instalacao.md`.
 
 ## Decisões principais
 

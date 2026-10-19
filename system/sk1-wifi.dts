@@ -1,0 +1,54 @@
+// Overlay: Wi-Fi da TwoTrees SK1 (Broadcom BCM43430/1 em SDIO1)
+//
+// O DTB "mkspi" do Armbian não ativa a SDIO1. Valores tirados do DTB de fábrica
+// (/root/rk3328-roc-cc.dts da imagem SK1_EMMC_V2.0.2.34):
+//   mmc@ff510000: bus-width 4, cap-sd-highspeed, cap-sdio-irq, non-removable,
+//                 max-frequency 150 MHz, pinos sdmmc1-clk/cmd/bus4
+//   sdio_pwrseq0: mmc-pwrseq-simple, reset GPIO1_C2 (gpio1 18) ativo em baixo,
+//                 pino sem pull
+//
+// Instalação: armbian-add-overlay sk1-wifi.dts  (feito pelo scripts/install.sh)
+/dts-v1/;
+/plugin/;
+
+/ {
+	compatible = "rockchip,rk3328";
+
+	fragment@0 {
+		target = <&pinctrl>;
+		__overlay__ {
+			sk1-wifi {
+				sk1_wifi_enable_h: sk1-wifi-enable-h {
+					rockchip,pins = <1 18 0 &pcfg_pull_none>;
+				};
+			};
+		};
+	};
+
+	fragment@1 {
+		target-path = "/";
+		__overlay__ {
+			sk1_sdio_pwrseq: sk1-sdio-pwrseq {
+				compatible = "mmc-pwrseq-simple";
+				pinctrl-names = "default";
+				pinctrl-0 = <&sk1_wifi_enable_h>;
+				reset-gpios = <&gpio1 18 1>;
+			};
+		};
+	};
+
+	fragment@2 {
+		target = <&sdio>;
+		__overlay__ {
+			bus-width = <4>;
+			cap-sd-highspeed;
+			cap-sdio-irq;
+			non-removable;
+			max-frequency = <150000000>;
+			mmc-pwrseq = <&sk1_sdio_pwrseq>;
+			pinctrl-names = "default";
+			pinctrl-0 = <&sdmmc1_clk &sdmmc1_cmd &sdmmc1_bus4>;
+			status = "okay";
+		};
+	};
+};

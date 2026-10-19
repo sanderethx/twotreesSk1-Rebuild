@@ -4,3 +4,7 @@
 *.service text eol=lf
 *.cfg text eol=lf
 mksclient/vendor/** binary
+*.gcode text eol=lf
+*.dts text eol=lf
+*.conf text eol=lf
+system/wifi/*.bin binary
