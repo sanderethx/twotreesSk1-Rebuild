@@ -202,8 +202,8 @@ class Tela:
         while s is self.s:
             try:
                 dado = s.read(64)
-            except serial.SerialException:
-                return
+            except (serial.SerialException, TypeError, AttributeError, OSError):
+                return                       # porta fechada por abre() (reabertura): esta leitura acabou
             if self.tw is not None:
                 if dado:
                     self.tw.put(dado)
