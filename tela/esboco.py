@@ -195,6 +195,16 @@ class Page:
         self.arc(cx, cy + t * .04, t * .4, 300, 600 - 360 + 360 - 60, c, w=2)
         self.line([(cx, cy - t * .5), (cx, cy - t * .05)], c, w=2)
 
+    def ic_motor_off(self, cx, cy, t, c):
+        """Motor de passo (corpo quadrado, eixo no centro) riscado."""
+        self.box(cx - t * .42, cy - t * .42, t * .84, t * .84, fill=None, r=t * .14, outline=c)
+        for dx, dy in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
+            self.circle(cx + dx * t * .26, cy + dy * t * .26, t * .05, fill=c)
+        self.circle(cx, cy, t * .17, outline=c, w=1.6)
+        self.circle(cx, cy, t * .05, fill=c)
+        self.line([(cx - t * .52, cy + t * .52), (cx + t * .52, cy - t * .52)], BG, w=4)
+        self.line([(cx - t * .52, cy + t * .52), (cx + t * .52, cy - t * .52)], c, w=1.8)
+
     def ic_nozzle_z(self, cx, cy, t, c):
         self.ic_nozzle(cx, cy, t, c)
         for sx in (-1, 1):
@@ -331,7 +341,7 @@ def page_menu(a):
              ("light", "Luz", "ligada"),
              ("wifi", "Rede", "IoT  ·  sinal bom"),
              ("bolt", "Macros", "CLEAN_NOZZLE, ..."),
-             ("power", "Motores", "desligar motores"),
+             ("motor_off", "Motores", "desligar motores"),
              ("gear", "Sistema", "versões, reiniciar"))
     tw, th = (W - 16 - 3 * 8) / 4, 112
     for k, (icon, label, sub) in enumerate(tiles):
@@ -453,7 +463,7 @@ def page_mover(a):
     # passo e ações
     p.text(274, 30, "Passo (mm)", font("m", 10), fill=MUTED)
     chips(p, 274, 46, 198, ("0,1", "1", "10", "50"), 2, a)
-    acts = (("move", "Home tudo"), ("level", "Home Z"), ("power", "Soltar motores"))
+    acts = (("move", "Home tudo"), ("level", "Home Z"), ("motor_off", "Desligar motores"))
     for i, (ic, lab) in enumerate(acts):
         y = 86 + i * 54
         p.box(274, y, 198, 46)
@@ -658,7 +668,7 @@ def sheet(shots, titles, path):
     print(path)
 
 
-def main():
+def main_v3():
     os.makedirs(OUT, exist_ok=True)
     a = ACCENTS["ciano"]
     groups = (
@@ -676,7 +686,7 @@ def main():
         sheet(shots, [t for _, t, _ in pages], os.path.join(OUT, f"{sname}.png"))
 
 
-def main_v2():
+def main_menu_ajustes():
     os.makedirs(OUT, exist_ok=True)
     a = ACCENTS["ciano"]
     shots = [Image.open(page_menu(a).save(os.path.join(OUT, "ciano-menu.png"))),
@@ -709,6 +719,12 @@ def main_v1():
             d.text((x, pad - 4), ("Início", "Imprimindo", "Arquivos")[k], font=font("s", 6), fill=TEXT)
         sheet.save(os.path.join(OUT, f"prancha-{name}.png"))
         print(os.path.join(OUT, f"prancha-{name}.png"))
+
+
+def main():
+    main_v1()
+    main_menu_ajustes()
+    main_v3()
 
 
 if __name__ == "__main__":
