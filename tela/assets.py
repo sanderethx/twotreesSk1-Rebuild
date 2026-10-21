@@ -52,6 +52,7 @@ FONTES = {
             uso="temperaturas e altura do bico"),
 }
 EM = 1.21
+MINUSCULAS = []          # textos fixos que começam com minúscula (o gerador avisa)
 
 
 def rgb565(c):
@@ -119,6 +120,8 @@ class P(Page):
         self.sinais.append(dict(n=n, x=round(x), y=round(y)))
 
     def label(self, x, y, s, peso, tam, fill=TEXT, anchor="la"):
+        if s[:1].islower():
+            MINUSCULAS.append(f"{self.nome}: '{s}'")
         self.text(x, y, s, e.font(peso, tam), fill=fill, anchor=anchor)
 
     # ---- blocos ----
@@ -171,7 +174,7 @@ def inicio(p):
         p.icone(icon, x + 22, 52, 20, HOT)
         p.label(x + 40, 45, label, "m", 12, fill=MUTED)
         p.t(n, x + 14, 64, 116, 56, 1, TEXT, "esq", "215°" if n == "bico" else "60°")
-        p.t(n + "_alvo", x + 132, 98, 82, 16, 0, MUTED, "dir", "alvo 215°" if n == "bico" else "alvo 60°")
+        p.t(n + "_alvo", x + 132, 98, 82, 16, 0, MUTED, "dir", "Alvo 215°" if n == "bico" else "Alvo 60°")
         p.barra(n + "_barra", x + 14, 128, 200, 6, HOT, 1.0)
     bw = (W - 16 - 3 * 8) / 4
     for k, (n, icon, label) in enumerate((("imprimir", "play", "Imprimir"), ("mover", "move", "Mover"),
@@ -196,7 +199,7 @@ def imprimindo(p):
     p.t("pct", 416, 52, 56, 24, 2, A, "dir", "62%")
     p.barra("progresso", x0, 60, 276, 8, A, .62)
     cw = (W - x0 - 8 - 2 * 6) / 3
-    for k, (n, icon, label, val, sub) in enumerate((("restante", "clock", "Restante", "1h 24m", "fim 15:56"),
+    for k, (n, icon, label, val, sub) in enumerate((("restante", "clock", "Restante", "1h 24m", "Fim 15:56"),
                                                     ("camada", "layers", "Camada", "45/210", "Z 9,00 mm"),
                                                     ("veloc", "speed", "Velocidade", "100%", "180 mm/s"))):
         x = x0 + k * (cw + 6)
@@ -205,8 +208,8 @@ def imprimindo(p):
         p.label(x + 27, 90, label, "m", 10, fill=MUTED, anchor="lm")
         p.t(n, x + 10, 99, cw - 14, 24, 2, TEXT, "esq", val)
         p.t(n + "_sub", x + 10, 124, cw - 14, 16, 0, MUTED, "esq", sub)
-    for x, icon, label, n, cur, alvo, info in ((8, "nozzle", "Bico", "bico", "215°", "/215°", "vent. 100%"),
-                                               (244, "bed", "Mesa", "mesa", "60°", "/60°", "aquecida")):
+    for x, icon, label, n, cur, alvo, info in ((8, "nozzle", "Bico", "bico", "215°", "/215°", "Vent. 100%"),
+                                               (244, "bed", "Mesa", "mesa", "60°", "/60°", "Aquecida")):
         p.b("card_" + n, x, 154, 228, 50)
         p.icone(icon, x + 22, 179, 20, HOT)
         p.label(x + 40, 157, label, "m", 10, fill=MUTED)
@@ -260,14 +263,14 @@ def confirmar(p):
 
 def menu(p):
     p.topo("Menu", "Pronta  ·  192.168.1.100")
-    tiles = (("filamento", "spool", "Filamento", "carregar / descarregar"),
+    tiles = (("filamento", "spool", "Filamento", "Carregar / descarregar"),
              ("calibracao", "level", "Calibração", "Z-tilt, malha, z-offset"),
-             ("ventoinhas", "fan", "Ventoinhas", "peça, lateral, filtro"),
-             ("luz", "light", "Luz", "ligar / desligar"),
+             ("ventoinhas", "fan", "Ventoinhas", "Peça, lateral, filtro"),
+             ("luz", "light", "Luz", "Ligar / desligar"),
              ("rede", "wifi", "Rede", "Wi-Fi e IP"),
-             ("macros", "bolt", "Macros", "comandos prontos"),
-             ("motores", "motor_off", "Motores", "desligar motores"),
-             ("sistema", "gear", "Sistema", "versões, reiniciar"))
+             ("macros", "bolt", "Macros", "Comandos prontos"),
+             ("motores", "motor_off", "Motores", "Desligar motores"),
+             ("sistema", "gear", "Sistema", "Versões, reiniciar"))
     tw, th = (W - 16 - 3 * 8) / 4, 112
     for k, (n, icon, label, sub) in enumerate(tiles):
         x, y = 8 + (k % 4) * (tw + 8), 30 + (k // 4) * (th + 8)
@@ -290,9 +293,9 @@ def ajustes(p):
     p.box(8, 30, 248, 234, outline=A)
     p.ic_nozzle_z(30, 52, 18, A)
     p.label(50, 40, "Altura do bico", "s", 13)
-    p.label(50, 57, "z-offset ao vivo", "r", 9.5, fill=MUTED)
+    p.label(50, 57, "Z-offset ao vivo", "r", 9.5, fill=MUTED)
     p.t("zoffset", 18, 78, 228, 40, 3, TEXT, "centro", "+0,050")
-    p.t("zsalvo", 18, 122, 228, 16, 0, MUTED, "centro", "mm  (salvo: 1,094)")
+    p.t("zsalvo", 18, 122, 228, 16, 0, MUTED, "centro", "Salvo: 1,094 mm")
     for x, icon, label, n in ((18, "minus", "Baixar", "z_baixar"), (140, "plus", "Subir", "z_subir")):
         p.b(n, x, 146, 106, 56, fill=PANEL2)
         p.icone(icon, x + 30, 174, 22, A)
@@ -305,7 +308,7 @@ def ajustes(p):
         linha_ajuste(p, n, icon, label, 30 + k * 64, val)
     p.b("salvar_z", 264, 222, 208, 42, fill=CIANO_ESCURO)
     p.label(368, 236, "Salvar altura", "s", 12, fill=A, anchor="mm")
-    p.label(368, 252, "disponível ao fim da impressão", "r", 8.5, fill=MUTED, anchor="mm")
+    p.label(368, 252, "Disponível ao fim da impressão", "r", 8.5, fill=MUTED, anchor="mm")
 
 
 def temperaturas(p):
@@ -316,9 +319,9 @@ def temperaturas(p):
         p.icone(icon, x + 22, 50, 18, HOT)
         p.label(x + 40, 43, label, "m", 12, fill=MUTED)
         p.t(n, x + 14, 62, 150, 40, 3, TEXT, "esq", cur)
-        p.label(x + 214, 82, "atual", "m", 10, fill=MUTED, anchor="rm")
+        p.label(x + 214, 82, "Atual", "m", 10, fill=MUTED, anchor="rm")
         p.box(x + 10, 110, 208, 42, fill=PANEL2, r=8)
-        p.label(x + 20, 115, "alvo", "m", 9.5, fill=MUTED)
+        p.label(x + 20, 115, "Alvo", "m", 9.5, fill=MUTED)
         p.t(n + "_alvo", x + 20, 127, 100, 24, 2, TEXT, "esq", alvo)
         p.menos_mais(n + "_alvo", (x + 128, x + 172), 114, 38, 34, cor=A, fill=PANEL, t=14)
     p.label(8, 172, "Predefinições", "m", 10, fill=MUTED)
@@ -343,14 +346,14 @@ def mover(p):
         p.label(bx + 24, by + 24, lab, "b", 13, anchor="mm")
     p.b("home_xy", cx - 24, cy - 24, 48, 48, fill=CIANO_ESCURO, r=24)
     p.label(cx, cy - 4, "XY", "s", 10, fill=A, anchor="mm")
-    p.label(cx, cy + 9, "home", "r", 8, fill=A, anchor="mm")
+    p.label(cx, cy + 9, "Home", "r", 8, fill=A, anchor="mm")
     p.box(184, 30, 82, 216)
     p.b("z_mais", 194, 40, 62, 72, fill=PANEL2, r=10)
     p.label(225, 70, "Z+", "b", 15, anchor="mm")
-    p.label(225, 90, "sobe", "r", 8.5, fill=MUTED, anchor="mm")
+    p.label(225, 90, "Sobe", "r", 8.5, fill=MUTED, anchor="mm")
     p.b("z_menos", 194, 164, 62, 72, fill=PANEL2, r=10)
     p.label(225, 194, "Z−", "b", 15, anchor="mm")
-    p.label(225, 214, "desce", "r", 8.5, fill=MUTED, anchor="mm")
+    p.label(225, 214, "Desce", "r", 8.5, fill=MUTED, anchor="mm")
     p.t("z", 186, 130, 78, 16, 0, TEXT, "centro", "10,00")
     p.label(274, 30, "Passo (mm)", "m", 10, fill=MUTED)
     p.chips("passo", 274, 46, 198, ("0,1", "1", "10", "50"), 2)
@@ -371,8 +374,8 @@ def filamento(p):
     p.t("bico", 50, 52, 170, 24, 2, TEXT, "esq", "238° / 240°")
     p.barra("bico_barra", 50, 82, 160, 5, HOT, .97)
     p.chips("material", 230, 46, 232, ("PLA 200°", "PETG 240°", "ABS 250°"), 1, h=34)
-    for x, n, ic, lab, sub in ((8, "carregar", "spool", "Carregar", "aquece, empurra 15 mm e purga"),
-                               (244, "descarregar", "back", "Descarregar", "aquece, purga e recolhe 70 mm")):
+    for x, n, ic, lab, sub in ((8, "carregar", "spool", "Carregar", "Aquece, empurra 15 mm e purga"),
+                               (244, "descarregar", "back", "Descarregar", "Aquece, purga e recolhe 70 mm")):
         p.b(n, x, 104, 228, 98)
         p.icone(ic, x + 34, 153, 30, A)
         p.label(x + 66, 146, lab, "b", 17, anchor="ls")
@@ -385,12 +388,12 @@ def filamento(p):
 
 def calibracao(p):
     p.topo("Calibração", "Pronta")
-    tiles = (("z_tilt", "level", "Nivelar Z", "3 motores (Z_TILT)", "ok · erro 0,012"),
+    tiles = (("z_tilt", "level", "Nivelar Z", "3 motores (Z_TILT)", "Aplicado"),
              ("malha", "menu", "Malha da mesa", "BED_MESH", "6×6 · 0,197 mm"),
-             ("zoffset", "nozzle_z", "Z-offset", "assistente com papel", "1,094 mm"),
-             ("shaper", "speed", "Input shaper", "acelerômetro", "X 74 Hz · Y 53 Hz"),
-             ("pid_bico", "nozzle", "PID do bico", "a 200°", "calibrado"),
-             ("pid_mesa", "bed", "PID da mesa", "a 60°", "calibrado"))
+             ("zoffset", "nozzle_z", "Z-offset", "Assistente com papel", "1,094 mm"),
+             ("shaper", "speed", "Input shaper", "Acelerômetro", "X 74 Hz · Y 53 Hz"),
+             ("pid_bico", "nozzle", "PID do bico", "A 200°", "Calibrado"),
+             ("pid_mesa", "bed", "PID da mesa", "A 60°", "Calibrado"))
     tw, th = (W - 16 - 2 * 8) / 3, 113
     for k, (n, ic, lab, sub, st) in enumerate(tiles):
         x, y = 8 + (k % 3) * (tw + 8), 30 + (k // 3) * (th + 8)
@@ -399,13 +402,13 @@ def calibracao(p):
         p.label(x + 44, y + 15, lab, "s", 12.5)
         p.label(x + 44, y + 33, sub, "r", 9, fill=MUTED)
         p.box(x + 10, y + 74, tw - 20, 28, fill=PANEL2, r=8)
-        p.t(n + "_st", x + 12, y + 80, tw - 24, 16, 0, OK if "ok" in st or "calibrado" in st else TEXT, "centro", st)
+        p.t(n + "_st", x + 12, y + 80, tw - 24, 16, 0, OK if "Aplicado" in st or "Calibrado" in st else TEXT, "centro", st)
 
 
 def rede(p):
     p.topo("Rede", "IP 192.168.1.100")
-    exemplos = (("IoT", "conectada", OK), ("GUESTS", "protegida", MUTED), ("Vizinho_5G", "protegida", MUTED),
-                ("Rede_aberta", "aberta", MUTED))
+    exemplos = (("IoT", "Conectada", OK), ("GUESTS", "Protegida", MUTED), ("Vizinho_5G", "Protegida", MUTED),
+                ("Rede_aberta", "Aberta", MUTED))
     for k, (nome, st, cor) in enumerate(exemplos):
         y = 30 + k * 50
         p.b(f"rede{k}", 8, y, 380, 44, sel=k == 0)
@@ -439,8 +442,8 @@ def teclado(p):
             p.b(f"k{r}{c}", x, y, kw, kh, r=6)
             p.t(f"t{r}{c}", x + 2, y + 8, kw - 4, 24, 2, TEXT, "centro", ch)
     y = 74 + 3 * (kh + 6)
-    for n, x, w, lab in (("shift", 8, 70, "⇧"), ("modo", 82, 70, None), ("espaco", 156, 214, "espaço"),
-                         ("apagar", 374, 98, "apagar")):
+    for n, x, w, lab in (("shift", 8, 70, "⇧"), ("modo", 82, 70, None), ("espaco", 156, 214, "Espaço"),
+                         ("apagar", 374, 98, "Apagar")):
         p.b(n, x, y, w, kh, fill=PANEL2, r=6)
         if lab:
             p.text(x + w / 2, y + kh / 2, lab, e.font("m", 11) if lab != "⇧" else e.font("m", 16), anchor="mm")
@@ -449,10 +452,10 @@ def teclado(p):
 
 
 def sistema(p):
-    p.topo("Sistema", "ligada há 3 h 12 min")
+    p.topo("Sistema", "Ligada há 3 h 12 min")
     info = (("klipper", "Klipper", "v0.13.0-809"), ("moonraker", "Moonraker", "v0.11.0"),
-            ("mainsail", "Mainsail", "v2.19.0"), ("tela", "Tela", "sk1-tela 1.0"),
-            ("so", "Sistema", "Armbian 26.11 · Debian 13"), ("temps", "Processadores", "host 44° · placa 32° · cabeçote 28°"))
+            ("mainsail", "Mainsail", "v2.19.0"), ("tela", "Tela", "SanderEthx SK1 - Tela v1.0"),
+            ("so", "Sistema", "Armbian 26.11 · Debian 13"), ("temps", "Processadores", "RK3328 · STM32F401 · RP2040"))
     p.box(8, 30, 284, 234)
     for k, (n, lab, val) in enumerate(info):
         y = 38 + k * 37
@@ -469,8 +472,8 @@ def sistema(p):
 
 
 def ventoinhas(p):
-    p.topo("Ventoinhas", "o G-code pode mudar ao imprimir")
-    for k, (n, label, sub, val) in enumerate((("peca", "Peça", "resfriamento do bico (M106)", "100%"),
+    p.topo("Ventoinhas", "O G-code pode mudar ao imprimir")
+    for k, (n, label, sub, val) in enumerate((("peca", "Peça", "Resfriamento do bico (M106)", "100%"),
                                               ("lateral", "Lateral", "Side_fan", "0%"),
                                               ("filtro", "Filtro", "Filter_fan", "0%"))):
         y = 30 + k * 64
@@ -591,7 +594,7 @@ def zoffset(p):
         p.label(20, 74 + k * 16, linha, "r", 9.5, fill=MUTED, anchor="lm")
     p.label(124, 148, "Z atual (mm)", "m", 10, fill=MUTED, anchor="mm")
     p.t("z", 18, 160, 212, 40, 3, TEXT, "centro", "1,094")
-    p.t("zsalvo", 18, 206, 212, 16, 0, MUTED, "centro", "salvo: 1,094 mm")
+    p.t("zsalvo", 18, 206, 212, 16, 0, MUTED, "centro", "Salvo: 1,094 mm")
     p.t("msg", 18, 236, 212, 16, 0, MUTED, "centro", "Aguardando o probe…")
     for y, n, icon, label in ((30, "z_subir", "plus", "Subir"), (92, "z_baixar", "minus", "Baixar")):
         p.b(n, 248, y, 224, 56, fill=PANEL2)
@@ -760,6 +763,10 @@ def main():
         sheet.paste(im, (x, y + 22))
     sheet.save(os.path.join(OUT, "previa", "prancha.png"))
     print(f"{len(PAGINAS) + len(PAGINAS_EXTRAS)} páginas + abertura, {n_extras + 2 + 2 * len(PAGINAS_EXTRAS)} imagens")
+    avisos += sorted({f"  minúscula: {m}" for m in MINUSCULAS})
+    avisos += [f"  minúscula: {p}.{t['n']}: '{t['ex']}'" for p, v in layout["paginas"].items()
+               for t in v["textos"] if t["ex"][:1].islower() and p != "teclado"
+               and t["n"] not in ("klipper", "moonraker", "mainsail")]
     print("\n".join(avisos) if avisos else "todos os textos cabem")
 
 

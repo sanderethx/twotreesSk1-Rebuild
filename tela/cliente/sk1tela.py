@@ -26,6 +26,9 @@ import serial
 VERSAO = "sk1-tela 1.0"
 END = b"\xff\xff\xff"
 TW_CAB = bytes.fromhex("3aa1bb447ffffe")      # cabeçalho dos pacotes do twfile
+# textos com dados do usuário ou versões, que ficam como vieram (nome de arquivo, rede,
+# macro, IP, senha, teclas, versões)
+LIVRE = re.compile(r"^(ip|arquivo|nome\d?|senha|titulo|modo_txt|t\d\d|klipper|moonraker|mainsail)$")
 GCODES = os.path.expanduser("~/printer_data/gcodes")
 FUNDO_MINI = {"ep0": (14, 16, 20), "ep1": (14, 16, 20)}   # cor em volta da miniatura; as demais: (26, 29, 35)
 log = logging.getLogger("sk1tela")
@@ -417,6 +420,9 @@ class App:
         t = next((t for t in self.pg()["textos"] if t["n"] == n), None)
         if not t:
             return
+        txt = str(txt)
+        if not LIVRE.match(n):               # textos da tela começam com maiúscula
+            txt = txt[:1].upper() + txt[1:]
         txt = self.cabe(t["f"], str(txt), t["w"])
         cor = self.cores[cor] if isinstance(cor, str) else (cor if cor is not None else t["cor"])
         chave = ("t", n)
@@ -768,7 +774,7 @@ class App:
         z = (gm.get("homing_origin") or [0, 0, 0])[2]
         self.texto("zoffset", ("+" if z >= 0 else "−") + num(abs(z), 3))
         salvo = self.o("configfile").get("settings", {}).get("probe", {}).get("z_offset")
-        self.texto("zsalvo", f"mm  (salvo: {num(salvo, 3)})" if salvo is not None else "mm")
+        self.texto("zsalvo", f"Salvo: {num(salvo, 3)} mm" if salvo is not None else "")
         self.texto("velocidade", f"{gm.get('speed_factor', 1) * 100:.0f}%")
         self.texto("fluxo", f"{gm.get('extrude_factor', 1) * 100:.0f}%")
         self.texto("ventoinha", f"{self.o('fan').get('speed', 0) * 100:.0f}%")
@@ -809,7 +815,7 @@ class App:
         self.texto("info", *self.info(self.pilula()[0][2:]))
         cfg = self.o("configfile").get("settings", {})
         zt = self.o("z_tilt")
-        self.texto("z_tilt_st", "ok · aplicado" if zt.get("applied") else "não aplicado", "ok" if zt.get("applied") else None)
+        self.texto("z_tilt_st", "Aplicado" if zt.get("applied") else "Não aplicado", "ok" if zt.get("applied") else None)
         bm = self.o("bed_mesh")
         mat = bm.get("probed_matrix") or [[]]
         if mat and mat[0]:

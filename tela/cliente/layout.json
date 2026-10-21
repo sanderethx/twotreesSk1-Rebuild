@@ -65,7 +65,7 @@
      "f": 0,
      "cor": 36020,
      "al": "dir",
-     "ex": "alvo 215°",
+     "ex": "Alvo 215°",
      "botao": "card_bico"
     },
     {
@@ -89,7 +89,7 @@
      "f": 0,
      "cor": 36020,
      "al": "dir",
-     "ex": "alvo 60°",
+     "ex": "Alvo 60°",
      "botao": "card_mesa"
     }
    ],
@@ -253,7 +253,7 @@
      "f": 0,
      "cor": 36020,
      "al": "esq",
-     "ex": "fim 15:56",
+     "ex": "Fim 15:56",
      "botao": null
     },
     {
@@ -337,7 +337,7 @@
      "f": 0,
      "cor": 36020,
      "al": "dir",
-     "ex": "vent. 100%",
+     "ex": "Vent. 100%",
      "botao": "card_bico"
     },
     {
@@ -373,7 +373,7 @@
      "f": 0,
      "cor": 36020,
      "al": "dir",
-     "ex": "aquecida",
+     "ex": "Aquecida",
      "botao": "card_mesa"
     }
    ],
@@ -890,7 +890,7 @@
      "f": 0,
      "cor": 36020,
      "al": "centro",
-     "ex": "mm  (salvo: 1,094)",
+     "ex": "Salvo: 1,094 mm",
      "botao": null
     },
     {
@@ -1517,7 +1517,7 @@
      "f": 0,
      "cor": 16049,
      "al": "centro",
-     "ex": "ok · erro 0,012",
+     "ex": "Aplicado",
      "botao": "z_tilt"
     },
     {
@@ -1565,7 +1565,7 @@
      "f": 0,
      "cor": 16049,
      "al": "centro",
-     "ex": "calibrado",
+     "ex": "Calibrado",
      "botao": "pid_bico"
     },
     {
@@ -1577,7 +1577,7 @@
      "f": 0,
      "cor": 16049,
      "al": "centro",
-     "ex": "calibrado",
+     "ex": "Calibrado",
      "botao": "pid_mesa"
     }
    ],
@@ -1680,7 +1680,7 @@
      "f": 0,
      "cor": 16049,
      "al": "esq",
-     "ex": "conectada",
+     "ex": "Conectada",
      "botao": "rede0"
     },
     {
@@ -1704,7 +1704,7 @@
      "f": 0,
      "cor": 36020,
      "al": "esq",
-     "ex": "protegida",
+     "ex": "Protegida",
      "botao": "rede1"
     },
     {
@@ -1728,7 +1728,7 @@
      "f": 0,
      "cor": 36020,
      "al": "esq",
-     "ex": "protegida",
+     "ex": "Protegida",
      "botao": "rede2"
     },
     {
@@ -1752,7 +1752,7 @@
      "f": 0,
      "cor": 36020,
      "al": "esq",
-     "ex": "aberta",
+     "ex": "Aberta",
      "botao": "rede3"
     },
     {
@@ -2479,7 +2479,7 @@
      "f": 0,
      "cor": 36020,
      "al": "dir",
-     "ex": "ligada há 3 h 12 min",
+     "ex": "Ligada há 3 h 12 min",
      "botao": null
     },
     {
@@ -2527,7 +2527,7 @@
      "f": 0,
      "cor": 61277,
      "al": "esq",
-     "ex": "sk1-tela 1.0",
+     "ex": "SanderEthx SK1 - Tela v1.0",
      "botao": null
     },
     {
@@ -2551,7 +2551,7 @@
      "f": 0,
      "cor": 61277,
      "al": "esq",
-     "ex": "host 44° · placa 32° · cabeçote 28°",
+     "ex": "RK3328 · STM32F401 · RP2040",
      "botao": null
     }
    ],
@@ -2614,7 +2614,7 @@
      "f": 0,
      "cor": 36020,
      "al": "dir",
-     "ex": "o G-code pode mudar ao imprimir",
+     "ex": "O G-code pode mudar ao imprimir",
      "botao": null
     },
     {
@@ -3247,7 +3247,7 @@
      "f": 0,
      "cor": 36020,
      "al": "centro",
-     "ex": "salvo: 1,094 mm",
+     "ex": "Salvo: 1,094 mm",
      "botao": null
     },
     {
