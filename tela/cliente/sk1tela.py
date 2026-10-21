@@ -193,6 +193,7 @@ class App:
         self.passo_z, self.passo_mov, self.material = 0.025, 10, 1
         self.arquivos, self.meta, self.off_arq = [], {}, 0
         self.macros, self.off_mac = [], 0
+        self.off_rede = 0
         self.redes, self.rede_escolhida, self.senha, self.tec_modo, self.tec_shift = [], None, "", "abc", False
         self.confirmar_em, self.aviso = {}, None
         self.ultimo_toque, self.apagada = time.time(), False
@@ -714,21 +715,26 @@ class App:
         self.seleciona(())
 
     def p_rede(self):
-        self.texto("info", *self.info(f"IP {self.ip_cache}"))
+        n = len(self.redes)
+        pags = max(1, math.ceil(n / 4))
+        self.off_rede = max(0, min(self.off_rede, (pags - 1) * 4))
+        pag = f"  ·  {self.off_rede // 4 + 1}/{pags} deslize" if pags > 1 else ""
+        self.texto("info", *self.info(f"IP {self.ip_cache}{pag}"))
         atual = self.ssid_atual
+        vis = self.redes[self.off_rede:self.off_rede + 4]
         for k in range(4):
-            if k >= len(self.redes):
+            if k >= len(vis):
                 self.esconde(f"rede{k}")
                 continue
             self.mostra_linha(f"rede{k}")
-            ssid, nivel, prot = self.redes[k]
+            ssid, nivel, prot = vis[k]
             self.texto(f"nome{k}", ssid)
             self.texto(f"st{k}", "conectada" if ssid == atual else ("protegida" if prot else "aberta"),
                        "ok" if ssid == atual else None)
             self.sinal(f"sinal{k}", nivel)
         eth = re.search(r"inet (\d+\.\d+\.\d+\.\d+)", sh("ip", "-4", "addr", "show", "eth0"))
         self.texto("cabo", f"Cabo de rede: conectado ({eth.group(1)})" if eth else "Cabo de rede: desconectado")
-        self.seleciona([f"rede{k}" for k, r in enumerate(self.redes[:4]) if r[0] == atual])
+        self.seleciona([f"rede{k}" for k, r in enumerate(vis) if r[0] == atual])
 
     def busca_redes(self):
         sh(WPA, "-i", "wlan0", "scan")
@@ -865,13 +871,13 @@ class App:
             return
         n, self.apertado = self.apertado, None
         ini, self.toque_ini = self.toque_ini, None
-        if ini and self.pagina in ("arquivos", "macros"):
+        if ini and self.pagina in ("arquivos", "macros", "rede"):
             dy = self.toque_y - ini[1]
             if abs(dy) > 40:                    # deslizar
                 if n:
                     self.pinta_botao(n, "press" if n in self.sel else "normal")
-                passo = 4 if self.pagina == "arquivos" else 8
-                attr = "off_arq" if self.pagina == "arquivos" else "off_mac"
+                passo = 8 if self.pagina == "macros" else 4
+                attr = {"arquivos": "off_arq", "macros": "off_mac", "rede": "off_rede"}[self.pagina]
                 setattr(self, attr, max(0, getattr(self, attr) + (-passo if dy > 0 else passo)))
                 self.cache = {k: v for k, v in self.cache.items() if k[0] == "x"}
                 self.desenha()
@@ -888,7 +894,7 @@ class App:
     async def acompanha_toque(self):
         """A tela só manda a coordenada do aperto; para saber se o dedo deslizou,
         pergunta a posição atual (tch1) enquanto o dedo está na tela."""
-        if self.pagina not in ("arquivos", "macros"):
+        if self.pagina not in ("arquivos", "macros", "rede"):
             return
         while self.toque_ini:
             self.tela.cmd("get tch1")
@@ -1073,12 +1079,13 @@ class App:
 
     def a_rede(self, n):
         if n == "buscar":
+            self.off_rede = 0
             self.aviso = ("buscando redes…", time.time() + 4)
             self.loop.run_in_executor(None, self._busca_e_redesenha)
         elif n == "outra":
             self.aviso = ("rede oculta: use sk1-wifi-setup", time.time() + 5)
         elif n.startswith("rede"):
-            k = int(n[-1])
+            k = self.off_rede + int(n[-1])
             if k < len(self.redes):
                 ssid, _, prot = self.redes[k]
                 if ssid == self.ssid_atual:
