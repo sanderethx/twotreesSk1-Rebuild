@@ -1,3 +1,6 @@
 firmware/out/
 __pycache__/
 *.pyc
+tela/build/*
+!tela/build/sk1-tela.tft
+__pycache__/
