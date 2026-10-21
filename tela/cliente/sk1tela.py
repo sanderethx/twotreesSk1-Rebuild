@@ -212,7 +212,8 @@ class App:
         return self.lay["paginas"][nome or self.pagina]
 
     def mostra(self, nome, empilha=True):
-        if empilha and self.pagina and self.pagina != nome and not self.pagina.startswith("alerta"):
+        if empilha and self.pagina and self.pagina != nome and not self.pagina.startswith("alerta") \
+                and self.pagina != "splash":
             self.pilha.append(self.pagina)
         self.pagina, self.cache, self.apertado = nome, {}, None
         p = self.pg()
@@ -380,6 +381,9 @@ class App:
         if not self.pagina:
             return
         wh = self.o("webhooks").get("state")
+        if self.pagina == "splash" and wh == "ready":
+            self.mostra(self.home(), empilha=False)
+            return
         if wh in ("shutdown", "error") and self.pagina != "alerta_erro":
             self.mostra("alerta_erro")
             return
@@ -810,6 +814,15 @@ class App:
         wpa("reconfigure")
         return "não conectou (senha?)"
 
+    def p_splash(self):
+        if not self.mr.w:
+            msg = "Aguardando o Moonraker…"
+        elif self.o("webhooks").get("state") == "startup":
+            msg = "Iniciando o Klipper…"
+        else:
+            msg = "Conectando…"
+        self.texto("msg", msg)
+
     def p_alerta_cancelar(self):
         ps = self.o("print_stats")
         prog = self.o("display_status").get("progress", 0)
@@ -1234,7 +1247,7 @@ class App:
         self.so = f"Armbian {rel.get('VERSION', '?').split('-')[0]} · Debian {deb.split('.')[0]}"
         await self.loop.run_in_executor(None, self.tela.abre)
         self.st["webhooks"] = {"state": "startup"}
-        self.mostra("inicio", empilha=False)
+        self.mostra("splash", empilha=False)      # mesma imagem que a tela mostra ao ligar
         await self.reconecta()
         await asyncio.gather(self.redesenho(), self.relogio())
 

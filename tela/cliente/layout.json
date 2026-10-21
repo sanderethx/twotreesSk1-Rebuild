@@ -3181,6 +3181,28 @@
    "barras": [],
    "miniaturas": [],
    "sinais": []
+  },
+  "splash": {
+   "fundo": 37,
+   "press": 37,
+   "textos": [
+    {
+     "n": "msg",
+     "x": 40,
+     "y": 214,
+     "w": 400,
+     "h": 16,
+     "f": 0,
+     "cor": 36020,
+     "al": "centro",
+     "ex": "Iniciando…",
+     "botao": null
+    }
+   ],
+   "botoes": [],
+   "barras": [],
+   "miniaturas": [],
+   "sinais": []
   }
  },
  "fontes": {
