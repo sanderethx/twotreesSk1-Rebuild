@@ -194,6 +194,7 @@ class App:
         self.arquivos, self.meta, self.off_arq = [], {}, 0
         self.macros, self.off_mac = [], 0
         self.off_rede = 0
+        self.rede_vis = []
         self.redes, self.rede_escolhida, self.senha, self.tec_modo, self.tec_shift = [], None, "", "abc", False
         self.tec_etapa, self.oculta = "senha", False   # "ssid": digitando o nome de uma rede oculta
         self.confirmar_em, self.aviso = {}, None
@@ -477,7 +478,8 @@ class App:
 
     def info(self, padrao):
         if self.aviso and time.time() < self.aviso[1]:
-            return self.aviso[0], "aviso"
+            msg = self.aviso[0]
+            return msg[:1].upper() + msg[1:], "aviso"      # avisos sempre com inicial maiúscula
         return padrao, None
 
     def temp(self, obj):
@@ -679,12 +681,9 @@ class App:
         v = self.versoes
         for n in ("klipper", "moonraker", "mainsail"):
             self.texto(n, v.get(n, "—"))
-        self.texto("tela", VERSAO)
+        self.texto("tela", "SanderEthx SK1 - Tela v1.0")
         self.texto("so", self.so)
-        t = [f"host {self.o('temperature_host host_mks_pi').get('temperature', 0):.0f}°",
-             f"placa {self.o('temperature_sensor mcu_placa_mae').get('temperature', 0):.0f}°",
-             f"cabeçote {self.o('temperature_sensor mcu_toolhead').get('temperature', 0):.0f}°"]
-        self.texto("temps", " · ".join(t))
+        self.texto("temps", "RK3328 · STM32F401 · RP2040")      # host, placa-mãe, cabeçote
         self.seleciona(())
 
     async def carrega_versoes(self):
@@ -719,14 +718,20 @@ class App:
                 self.texto(f"nome{k}", self.macros[i])
         self.seleciona(())
 
+    def passo_rede(self):
+        """A rede conectada fica fixa na 1ª linha; as outras rolam nas demais."""
+        return 3 if any(r[0] == self.ssid_atual for r in self.redes) else 4
+
     def p_rede(self):
-        n = len(self.redes)
-        pags = max(1, math.ceil(n / 4))
-        self.off_rede = max(0, min(self.off_rede, (pags - 1) * 4))
-        pag = f"  ·  {self.off_rede // 4 + 1}/{pags} deslize" if pags > 1 else ""
-        self.texto("info", *self.info(f"IP {self.ip_cache}{pag}"))
         atual = self.ssid_atual
-        vis = self.redes[self.off_rede:self.off_rede + 4]
+        fixa = [r for r in self.redes if r[0] == atual]
+        outras = [r for r in self.redes if r[0] != atual]
+        passo = self.passo_rede()
+        pags = max(1, math.ceil(len(outras) / passo))
+        self.off_rede = max(0, min(self.off_rede, (pags - 1) * passo))
+        pag = f"  ·  {self.off_rede // passo + 1}/{pags} deslize" if pags > 1 else ""
+        self.texto("info", *self.info(f"IP {self.ip_cache}{pag}"))
+        vis = self.rede_vis = fixa + outras[self.off_rede:self.off_rede + passo]
         for k in range(4):
             if k >= len(vis):
                 self.esconde(f"rede{k}")
@@ -887,7 +892,7 @@ class App:
             if abs(dy) > 40:                    # deslizar
                 if n:
                     self.pinta_botao(n, "press" if n in self.sel else "normal")
-                passo = 8 if self.pagina == "macros" else 4
+                passo = {"macros": 8, "arquivos": 4}.get(self.pagina) or self.passo_rede()
                 attr = {"arquivos": "off_arq", "macros": "off_mac", "rede": "off_rede"}[self.pagina]
                 setattr(self, attr, max(0, getattr(self, attr) + (-passo if dy > 0 else passo)))
                 self.cache = {k: v for k, v in self.cache.items() if k[0] == "x"}
@@ -1098,9 +1103,9 @@ class App:
             self.tec_etapa, self.oculta = "ssid", True
             self.mostra("teclado")
         elif n.startswith("rede"):
-            k = self.off_rede + int(n[-1])
-            if k < len(self.redes):
-                ssid, _, prot = self.redes[k]
+            k = int(n[-1])
+            if k < len(self.rede_vis):
+                ssid, _, prot = self.rede_vis[k]
                 if ssid == self.ssid_atual:
                     return
                 self.rede_escolhida, self.senha, self.tec_modo, self.tec_shift = ssid, "", "abc", False
