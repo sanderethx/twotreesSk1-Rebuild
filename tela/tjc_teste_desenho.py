@@ -13,6 +13,9 @@ END = b"\xff\xff\xff"
 TEXTO, APAGADO, OK, QUENTE, PAINEL2, PAINEL = 61277, 36020, 16049, 64329, 8485, 6375
 BOTOES = [(8 + k * 118, 156, 110, 108) for k in range(4)]
 NOMES = ("Imprimir", "Mover", "Temperatura", "Menu")
+# status que aparecem na pílula (texto, cor RGB565)
+STATUS = (("Pronta", 16049), ("Imprimindo", 9783), ("Aquecendo", 64329), ("Pausada", 65063),
+          ("Concluída", 16049), ("Cancelada", 36020), ("Erro", 57929), ("Iniciando", 36020))
 
 
 def cmd(s, c):
@@ -40,6 +43,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", default="/dev/ttyS1")
     ap.add_argument("--segundos", type=int, default=30)
+    ap.add_argument("--status", action="store_true", help="alterna os status na pílula, com linha no centro")
     a = ap.parse_args()
     with serial.Serial(a.port, 9600, timeout=0.05) as s:
         # o projeto novo inicia a 9600; "baud=" vale até desligar. Esperar a
@@ -51,6 +55,16 @@ def main():
         cmd(s, "bkcmd=3")
         cmd(s, "sendxy=1")
         desenha(s)
+        if a.status:
+            t0 = time.time()
+            while time.time() - t0 < a.segundos:
+                for txt, cor in STATUS:
+                    xstr(s, 111, 6, 112, 16, 0, cor, 1, "● " + txt)
+                    cmd(s, "fill 167,0,1,4,63488")      # marcas do centro da pílula, acima e abaixo
+                    cmd(s, "fill 167,24,1,5,63488")
+                    print(txt, flush=True)
+                    time.sleep(4)
+            return
         time.sleep(0.3)
         print("respostas:", s.read(256).hex(" "))
         buf, t0 = b"", time.time()
