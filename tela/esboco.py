@@ -159,6 +159,57 @@ class Page:
     def ic_chev(self, cx, cy, t, c):
         self.line([(cx - t * .15, cy - t * .3), (cx + t * .15, cy), (cx - t * .15, cy + t * .3)], c, w=1.8)
 
+    def ic_spool(self, cx, cy, t, c):
+        self.circle(cx, cy, t * .46, outline=c, w=2)
+        self.circle(cx, cy, t * .3, outline=c, w=1.5)
+        self.circle(cx, cy, t * .1, fill=c)
+        self.line([(cx + t * .46, cy), (cx + t * .62, cy + t * .4)], c, w=1.6)
+
+    def ic_level(self, cx, cy, t, c):
+        self.circle(cx, cy, t * .42, outline=c, w=1.8)
+        self.circle(cx, cy, t * .14, fill=c)
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            self.line([(cx + dx * t * .3, cy + dy * t * .3), (cx + dx * t * .55, cy + dy * t * .55)], c, w=1.6)
+
+    def ic_fan(self, cx, cy, t, c):
+        for k in range(3):
+            a = math.radians(k * 120 - 90)
+            px, py = cx + math.cos(a) * t * .26, cy + math.sin(a) * t * .26
+            self.circle(px, py, t * .18, fill=c)
+        self.circle(cx, cy, t * .1, fill=BG)
+        self.circle(cx, cy, t * .48, outline=MUTED, w=1.2)
+
+    def ic_gear(self, cx, cy, t, c):
+        for k in range(8):
+            a = math.radians(k * 45)
+            self.line([(cx + math.cos(a) * t * .26, cy + math.sin(a) * t * .26),
+                       (cx + math.cos(a) * t * .48, cy + math.sin(a) * t * .48)], c, w=3)
+        self.circle(cx, cy, t * .3, fill=c)
+        self.circle(cx, cy, t * .13, fill=PANEL)
+
+    def ic_bolt(self, cx, cy, t, c):
+        self.poly([(cx + t * .08, cy - t * .5), (cx - t * .3, cy + t * .06), (cx - t * .02, cy + t * .06),
+                   (cx - t * .1, cy + t * .5), (cx + t * .3, cy - t * .08), (cx + t * .02, cy - t * .08)], c)
+
+    def ic_power(self, cx, cy, t, c):
+        self.arc(cx, cy + t * .04, t * .4, 300, 600 - 360 + 360 - 60, c, w=2)
+        self.line([(cx, cy - t * .5), (cx, cy - t * .05)], c, w=2)
+
+    def ic_nozzle_z(self, cx, cy, t, c):
+        self.ic_nozzle(cx, cy, t, c)
+        for sx in (-1, 1):
+            x = cx + sx * t * .72
+            self.line([(x, cy - t * .4), (x, cy + t * .4)], c, w=1.6)
+            self.poly([(x, cy - t * .5), (x - t * .12, cy - t * .3), (x + t * .12, cy - t * .3)], c)
+            self.poly([(x, cy + t * .5), (x - t * .12, cy + t * .3), (x + t * .12, cy + t * .3)], c)
+
+    def ic_minus(self, cx, cy, t, c):
+        self.box(cx - t * .4, cy - t * .07, t * .8, t * .14, fill=c, r=1)
+
+    def ic_plus(self, cx, cy, t, c):
+        self.ic_minus(cx, cy, t, c)
+        self.box(cx - t * .07, cy - t * .4, t * .14, t * .8, fill=c, r=1)
+
     def thumb(self, x, y, size, hue):
         """Miniatura fictícia: peça isométrica sobre a mesa."""
         self.box(x, y, size, size, fill=(20, 22, 27), r=8)
@@ -264,7 +315,90 @@ def page_arquivos(a):
     return p
 
 
+def topbar(p, title, right=None):
+    p.ic_back(18, 15, 14, TEXT)
+    p.text(32, 7, title, font("b", 13))
+    if right:
+        p.text(470, 8, right, font("m", 10), fill=MUTED, anchor="ra")
+
+
+def page_menu(a):
+    p = Page(a)
+    topbar(p, "Menu", "Pronta  ·  192.168.1.100")
+    tiles = (("spool", "Filamento", "carregar / descarregar"),
+             ("level", "Calibração", "Z-tilt, malha, z-offset"),
+             ("fan", "Ventoinhas", "peça, lateral, filtro"),
+             ("light", "Luz", "ligada"),
+             ("wifi", "Rede", "IoT  ·  sinal bom"),
+             ("bolt", "Macros", "CLEAN_NOZZLE, ..."),
+             ("power", "Motores", "desligar motores"),
+             ("gear", "Sistema", "versões, reiniciar"))
+    tw, th = (W - 16 - 3 * 8) / 4, 112
+    for k, (icon, label, sub) in enumerate(tiles):
+        x, y = 8 + (k % 4) * (tw + 8), 30 + (k // 4) * (th + 8)
+        p.box(x, y, tw, th)
+        getattr(p, "ic_" + icon)(x + tw / 2, y + 38, 24, a)
+        p.text(x + tw / 2, y + 66, label, font("s", 12), anchor="ma")
+        p.text(x + tw / 2, y + 86, sub, font("r", 8.5), fill=MUTED, anchor="ma")
+    return p
+
+
+def page_ajustes(a):
+    p = Page(a)
+    topbar(p, "Ajustes", "Imprimindo  ·  camada 45/210")
+    # --- altura do bico (z-offset), em destaque ---
+    p.box(8, 30, 248, 234, outline=a)
+    p.ic_nozzle_z(30, 52, 18, a)
+    p.text(50, 40, "Altura do bico", font("s", 13))
+    p.text(50, 57, "z-offset ao vivo", font("r", 9.5), fill=MUTED)
+    p.text(132, 82, "+0,050", font("b", 34), anchor="ma")
+    p.text(132, 124, "mm  (salvo: 1,094)", font("m", 10), fill=MUTED, anchor="ma")
+    for x, icon, label in ((18, "minus", "Baixar"), (140, "plus", "Subir")):
+        p.box(x, 146, 106, 56, fill=PANEL2)
+        getattr(p, "ic_" + icon)(x + 30, 174, 22, a)
+        p.text(x + 52, 166, label, font("s", 12))
+    p.text(18, 213, "Passo", font("m", 10), fill=MUTED)
+    steps = ("0,01", "0,025", "0,05", "0,1")
+    sw = (228 - 3 * 6) / 4
+    for k, s in enumerate(steps):
+        x = 18 + k * (sw + 6)
+        sel = k == 1
+        p.box(x, 228, sw, 26, fill=a if sel else PANEL2, r=8)
+        p.text(x + sw / 2, 234, s, font("s", 11), fill=BG if sel else TEXT, anchor="ma")
+    # --- demais ajustes ---
+    rows = (("speed", "Velocidade", "100%"), ("spool", "Fluxo", "100%"), ("fan", "Ventoinha", "100%"))
+    for k, (icon, label, val) in enumerate(rows):
+        y = 30 + k * 64
+        p.box(264, y, 208, 58)
+        getattr(p, "ic_" + icon)(282, y + 29, 16, a)
+        p.text(296, y + 12, label, font("m", 10), fill=MUTED)
+        p.text(296, y + 26, val, font("b", 18))
+        for bx, icon2 in ((374, "minus"), (422, "plus")):
+            p.box(bx, y + 9, 42, 40, fill=PANEL2, r=8)
+            getattr(p, "ic_" + icon2)(bx + 21, y + 29, 16, TEXT)
+    p.box(264, 222, 208, 42, fill=(20, 46, 44))
+    p.text(368, 230, "Salvar altura", font("s", 12), fill=a, anchor="ma")
+    p.text(368, 246, "disponível ao fim da impressão", font("r", 8.5), fill=MUTED, anchor="ma")
+    return p
+
+
 def main():
+    os.makedirs(OUT, exist_ok=True)
+    a = ACCENTS["ciano"]
+    shots = [Image.open(page_menu(a).save(os.path.join(OUT, "ciano-menu.png"))),
+             Image.open(page_ajustes(a).save(os.path.join(OUT, "ciano-ajustes.png")))]
+    scale, pad = 2, 24
+    sheet = Image.new("RGB", (2 * W * scale + 3 * pad, H * scale + 2 * pad + 30), (40, 42, 48))
+    d = ImageDraw.Draw(sheet)
+    for k, im in enumerate(shots):
+        x = pad + k * (W * scale + pad)
+        sheet.paste(im.resize((W * scale, H * scale), Image.LANCZOS), (x, pad + 30))
+        d.text((x, pad - 4), ("Menu (ociosa)", "Ajustes (imprimindo)")[k], font=font("s", 6), fill=TEXT)
+    sheet.save(os.path.join(OUT, "prancha-ciano-menu-ajustes.png"))
+    print(os.path.join(OUT, "prancha-ciano-menu-ajustes.png"))
+
+
+def main_v1():
     os.makedirs(OUT, exist_ok=True)
     pages = (("inicio", page_inicio), ("imprimindo", page_imprimindo), ("arquivos", page_arquivos))
     for name, color in ACCENTS.items():
