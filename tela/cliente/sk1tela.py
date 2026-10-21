@@ -1,0 +1,1205 @@
+#!/usr/bin/env python3
+"""sk1-tela: programa aberto da tela TJC da SK1 (substitui o mksclient).
+
+- Moonraker pelo socket unix (JSON-RPC terminado em 0x03), só biblioteca padrão.
+- Tela TJC pela serial: as páginas são imagens; textos com xstr, botões com xpic,
+  barras com fill; toque com sendxy (0x67 x y estado). Posições em layout.json,
+  gerado por tela/assets.py junto com as imagens.
+
+Uso: python3 sk1tela.py [--layout layout.json] [--port /dev/ttyS1] [--sock moonraker.sock]
+"""
+import argparse
+import asyncio
+import json
+import logging
+import math
+import os
+import queue
+import re
+import subprocess
+import threading
+import time
+
+import serial
+
+VERSAO = "sk1-tela 1.0"
+END = b"\xff\xff\xff"
+log = logging.getLogger("sk1tela")
+AQUI = os.path.dirname(os.path.abspath(__file__))
+
+STATUS = {  # rótulo, cor (nome em layout["cores"])
+    "standby": ("Pronta", "ok"), "printing": ("Imprimindo", "ciano"), "paused": ("Pausada", "aviso"),
+    "complete": ("Concluída", "ok"), "cancelled": ("Cancelada", "apagado"), "error": ("Erro", "perigo"),
+}
+MATERIAIS = (("PLA", 200, 60), ("PETG", 240, 80), ("ABS", 250, 100))
+TECLAS = {"abc": ("qwertyuiop", "asdfghjkl", "zxcvbnm"),
+          "123": ("1234567890", "@#$%&*-+=", "!?_.,:/")}
+MACROS_OCULTAS = {"G29", "G31", "G32", "M701", "M702", "RUN_SHELL_COMMAND", "RESUME_INTERRUPTED",
+                  "OBICO_LINK_STATUS", "PAUSE", "RESUME", "CANCEL_PRINT", "START_PRINT", "END_PRINT",
+                  "STOP_PRINT", "PUSH", "INVERT"}
+TRADUCOES = (  # trechos de mensagens do Klipper -> português
+    ("not heating at expected rate", "o aquecedor não esquenta como esperado"),
+    ("Heater extruder", "bico"), ("Heater heater_bed", "mesa"),
+    ("Lost communication with MCU", "perdeu comunicação com a placa"),
+    ("Must home axis first", "faça o home dos eixos primeiro"),
+    ("Move out of range", "movimento fora dos limites"),
+    ("Extrude below minimum temp", "bico frio demais para extrudar"),
+    ("Timer too close", "atraso de comunicação (Timer too close)"),
+    ("Probe triggered prior to movement", "sensor da mesa acionado antes de descer"),
+)
+OBJETOS = {o: None for o in (
+    "webhooks", "print_stats", "virtual_sdcard", "display_status", "pause_resume", "idle_timeout",
+    "extruder", "heater_bed", "fan", "fan_generic Side_fan", "fan_generic Filter_fan", "output_pin caselight",
+    "gcode_move", "toolhead", "motion_report", "filament_switch_sensor fila", "z_tilt", "bed_mesh",
+    "configfile", "temperature_sensor mcu_placa_mae", "temperature_sensor mcu_toolhead",
+    "temperature_host host_mks_pi")}
+
+
+def num(v, casas=1):
+    return f"{v:.{casas}f}".replace(".", ",")
+
+
+def traduz(msg):
+    for en, pt in TRADUCOES:
+        msg = msg.replace(en, pt)
+    return msg
+
+
+def duracao(s):
+    s = int(max(0, s))
+    h, m = divmod(s // 60, 60)
+    return f"{h}h {m:02d}m" if h else f"{m}m {s % 60:02d}s"
+
+
+def sh(*cmd, timeout=10):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+# ------------------------------------------------------------------ tela (serial)
+
+class Tela:
+    """Serial com a TJC: escrita por fila (não trava o asyncio) e leitura em thread."""
+
+    def __init__(self, port, loop, on_msg):
+        self.port, self.loop, self.on_msg = port, loop, on_msg
+        self.fila = queue.Queue()
+        self.s = None
+        self.ultima_resposta = time.time()
+        threading.Thread(target=self._escritor, daemon=True).start()
+
+    def abre(self):
+        if self.s:
+            self.s.close()
+        self.s = serial.Serial(self.port, 9600, timeout=0.05)
+        # o projeto inicia a 9600; "baud=" vale até a tela desligar
+        self.s.write(END + b"baud=115200" + END)
+        self.s.flush()
+        time.sleep(0.6)
+        self.s.baudrate = 115200
+        self.s.reset_input_buffer()
+        for c in ("bkcmd=2", "sendxy=1", "thup=1", "dim=100"):
+            self.cmd(c)
+        threading.Thread(target=self._leitor, args=(self.s,), daemon=True).start()
+
+    def cmd(self, c):
+        self.fila.put(c.encode("utf-8") + END)
+
+    def _escritor(self):
+        while True:
+            dado = self.fila.get()
+            try:
+                if self.s:
+                    self.s.write(dado)
+            except serial.SerialException as e:
+                log.warning("serial: %s", e)
+                time.sleep(1)
+
+    def _leitor(self, s):
+        buf = b""
+        while s is self.s:
+            try:
+                buf += s.read(64)
+            except serial.SerialException:
+                return
+            while END in buf:
+                msg, buf = buf.split(END, 1)
+                if msg:
+                    self.ultima_resposta = time.time()
+                    self.loop.call_soon_threadsafe(self.on_msg, msg)
+
+
+# ------------------------------------------------------------------ moonraker
+
+class Moonraker:
+    def __init__(self, sock, on_status, on_evento):
+        self.sock, self.on_status, self.on_evento = sock, on_status, on_evento
+        self.w, self.ids, self.prox = None, {}, 1
+
+    async def conecta(self):
+        r, self.w = await asyncio.open_unix_connection(self.sock, limit=2 ** 22)
+        asyncio.get_running_loop().create_task(self._le(r))
+        await self.chama("server.connection.identify", client_name="sk1-tela", version=VERSAO,
+                         type="display", url="https://github.com/")
+
+    async def _le(self, r):
+        try:
+            while True:
+                dado = await r.readuntil(b"\x03")
+                m = json.loads(dado[:-1])
+                if "id" in m and m["id"] in self.ids:
+                    fut = self.ids.pop(m["id"])
+                    if not fut.done():
+                        fut.set_result(m)
+                elif m.get("method") == "notify_status_update":
+                    self.on_status(m["params"][0])
+                elif "method" in m:
+                    self.on_evento(m["method"], m.get("params") or [])
+        except (asyncio.IncompleteReadError, ConnectionError, OSError):
+            pass
+        self.w = None
+        for fut in self.ids.values():
+            if not fut.done():
+                fut.set_exception(ConnectionError("moonraker caiu"))
+        self.ids.clear()
+        self.on_evento("desconectado", [])
+
+    async def chama(self, metodo, timeout=15, **params):
+        if not self.w:
+            raise ConnectionError("sem moonraker")
+        i, self.prox = self.prox, self.prox + 1
+        fut = asyncio.get_running_loop().create_future()
+        self.ids[i] = fut
+        self.w.write(json.dumps({"jsonrpc": "2.0", "method": metodo, "params": params, "id": i}).encode() + b"\x03")
+        m = await asyncio.wait_for(fut, timeout)
+        if "error" in m:
+            raise RuntimeError(m["error"].get("message", str(m["error"])))
+        return m.get("result")
+
+
+# ------------------------------------------------------------------ aplicativo
+
+class App:
+    def __init__(self, a):
+        self.lay = json.load(open(a.layout, encoding="utf-8"))
+        self.cores = self.lay["cores"]
+        self.st = {}                    # estado do Klipper (objetos assinados)
+        self.pagina, self.pilha = None, []
+        self.cache, self.sel, self.apertado = {}, set(), None
+        self.toque_ini = None
+        self.passo_z, self.passo_mov, self.material = 0.025, 10, 1
+        self.arquivos, self.meta, self.off_arq = [], {}, 0
+        self.macros, self.off_mac = [], 0
+        self.redes, self.rede_escolhida, self.senha, self.tec_modo, self.tec_shift = [], None, "", "abc", False
+        self.confirmar_em, self.aviso = {}, None
+        self.ultimo_toque, self.apagada = time.time(), False
+        self.ja_alertou_filamento = False
+        self.args = a
+        self.loop = asyncio.get_event_loop()
+        self.tela = Tela(a.port, self.loop, self.msg_tela)
+        self.mr = Moonraker(a.sock, self.status, self.evento)
+        self.sujo = asyncio.Event()
+
+    # ---------------- desenho
+
+    def pg(self, nome=None):
+        return self.lay["paginas"][nome or self.pagina]
+
+    def mostra(self, nome, empilha=True):
+        if empilha and self.pagina and self.pagina != nome and not self.pagina.startswith("alerta"):
+            self.pilha.append(self.pagina)
+        self.pagina, self.cache, self.apertado = nome, {}, None
+        p = self.pg()
+        self.tela.cmd(f"pic 0,0,{p['fundo']}")
+        self.sel = set()                    # o fundo novo apagou as seleções; desenha() refaz
+        self.desenha()
+
+    def volta(self):
+        destino = self.pilha.pop() if self.pilha else self.home()
+        if destino in ("inicio", "imprimindo"):
+            destino, self.pilha = self.home(), []
+        self.mostra(destino, empilha=False)
+
+    def home(self):
+        return "imprimindo" if self.imprimindo() else "inicio"
+
+    def botao(self, n):
+        return next((b for b in self.pg()["botoes"] if b["n"] == n), None)
+
+    def pinta_botao(self, n, estado):
+        """estado: 'normal', 'press' (pressionado ou selecionado)."""
+        b = self.botao(n)
+        if not b:
+            return
+        p = self.pg()
+        spr = self.sprite_de(n, estado)
+        if spr:
+            s = self.lay["extras"]["sprites"][spr]
+            self.tela.cmd(f"xpic {b['x']},{b['y']},{s['w']},{s['h']},{s['x']},{s['y']},{self.lay['extras']['imagem']}")
+        else:
+            img = p["press"] if estado == "press" else p["fundo"]
+            self.tela.cmd(f"xpic {b['x']},{b['y']},{b['w']},{b['h']},{b['x']},{b['y']},{img}")
+        for t in p["textos"]:               # textos sobre o botão precisam ser refeitos
+            if t["botao"] == n:
+                self.cache.pop(("t", t["n"]), None)
+
+    def sprite_de(self, n, estado):
+        if self.pagina == "imprimindo" and n == "pausar" and self.pausado():
+            return "retomar_press" if estado == "press" else "retomar"
+        return None
+
+    def seleciona(self, nomes):
+        """Atualiza o conjunto de botões selecionados da página."""
+        nomes = set(nomes)
+        for n in self.sel - nomes:
+            if n != self.apertado:
+                self.pinta_botao(n, "normal")
+        for n in nomes - self.sel:
+            self.pinta_botao(n, "press")
+        self.sel = nomes
+
+    def largura(self, f, txt):
+        w = self.lay["fontes"][str(f)]["larguras"]
+        return sum(w.get(c, w.get("?", 8)) for c in txt)
+
+    def cabe(self, f, txt, w):
+        if self.largura(f, txt) <= w:
+            return txt
+        while txt and self.largura(f, txt + "…") > w:
+            txt = txt[:-1]
+        return txt + "…"
+
+    def texto(self, n, txt, cor=None):
+        t = next((t for t in self.pg()["textos"] if t["n"] == n), None)
+        if not t:
+            return
+        txt = self.cabe(t["f"], str(txt), t["w"])
+        cor = self.cores[cor] if isinstance(cor, str) else (cor if cor is not None else t["cor"])
+        chave = ("t", n)
+        if self.cache.get(chave) == (txt, cor):
+            return
+        self.cache[chave] = (txt, cor)
+        p = self.pg()
+        img = p["press"] if t["botao"] and (t["botao"] in self.sel or t["botao"] == self.apertado) else p["fundo"]
+        al = {"esq": 0, "centro": 1, "dir": 2}[t["al"]]
+        esc = txt.replace("\\", "\\\\").replace('"', '\\"')
+        self.tela.cmd(f'xstr {t["x"]},{t["y"]},{t["w"]},{t["h"]},{t["f"]},{cor},{img},{al},1,0,"{esc}"')
+
+    def barra(self, n, frac, pos=None):
+        b = next((b for b in self.pg()["barras"] if b["n"] == n), None)
+        if not b:
+            return
+        frac = max(0.0, min(1.0, frac))
+        chave = ("b", n)
+        if self.cache.get(chave) == (round(frac, 3), pos):
+            return
+        self.cache[chave] = (round(frac, 3), pos)
+        self.tela.cmd(f"fill {b['x']},{b['y']},{b['w']},{b['h']},{b['fundo']}")
+        if b["h"] > b["w"]:             # rolagem: frac = tamanho visível, pos = início
+            h = max(12, round(b["h"] * frac))
+            y = b["y"] + round((b["h"] - h) * (pos or 0))
+            self.tela.cmd(f"fill {b['x']},{y},{b['w']},{h},{b['cor']}")
+        elif frac > 0:
+            self.tela.cmd(f"fill {b['x']},{b['y']},{max(1, round(b['w'] * frac))},{b['h']},{b['cor']}")
+
+    def esconde(self, n):
+        """Cobre um botão (linha vazia de lista) com a cor do fundo."""
+        b = self.botao(n)
+        chave = ("x", n)
+        if b and not self.cache.get(chave):
+            self.cache[chave] = True
+            self.tela.cmd(f"fill {b['x']},{b['y']},{b['w']},{b['h']},{self.cores['fundo']}")
+            for t in self.pg()["textos"]:
+                if t["botao"] == n:
+                    self.cache[("t", t["n"])] = ("", None)
+
+    def mostra_linha(self, n):
+        if self.cache.pop(("x", n), None):
+            self.pinta_botao(n, "press" if n in self.sel else "normal")
+
+    def sinal(self, n, nivel):
+        g = next((g for g in self.pg()["sinais"] if g["n"] == n), None)
+        if not g or self.cache.get(("s", n)) == nivel:
+            return
+        self.cache[("s", n)] = nivel
+        fundo = self.cores["painel2"] if f"rede{n[-1]}" in self.sel else self.cores["painel"]
+        self.tela.cmd(f"fill {g['x']},{g['y']},20,14,{fundo}")
+        for k in range(4):
+            if nivel < 0:
+                break
+            h = 4 + k * 3
+            cor = self.cores["ciano"] if k < nivel else self.cores["linha"]
+            self.tela.cmd(f"fill {g['x'] + k * 5},{g['y'] + 14 - h},3,{h},{cor}")
+
+    # ---------------- estado
+
+    def o(self, nome):
+        return self.st.get(nome) or {}
+
+    def klippy_ok(self):
+        return self.o("webhooks").get("state") == "ready"
+
+    def estado(self):
+        return self.o("print_stats").get("state", "standby")
+
+    def imprimindo(self):
+        return self.estado() in ("printing", "paused")
+
+    def pausado(self):
+        return self.estado() == "paused"
+
+    def status(self, dados):
+        for obj, val in dados.items():
+            self.st.setdefault(obj, {}).update(val)
+        self.automatico()
+        self.sujo.set()
+
+    def evento(self, metodo, params):
+        if metodo in ("notify_klippy_ready", "notify_klippy_shutdown", "notify_klippy_disconnected", "desconectado"):
+            self.loop.create_task(self.reassina())
+        elif metodo == "notify_gcode_response" and params:
+            msg = str(params[0])
+            if msg.startswith("!!") or msg.startswith("Error"):
+                self.aviso = (traduz(msg.lstrip("!").strip()), time.time() + 6)
+                self.sujo.set()
+        elif metodo == "notify_filelist_changed" and self.pagina == "arquivos":
+            self.loop.create_task(self.carrega_arquivos())
+
+    def automatico(self):
+        """Troca de página por eventos: início/fim de impressão, erro, fim de filamento."""
+        if not self.pagina:
+            return
+        wh = self.o("webhooks").get("state")
+        if wh in ("shutdown", "error") and self.pagina != "alerta_erro":
+            self.mostra("alerta_erro")
+            return
+        if wh == "ready" and self.pagina == "alerta_erro":
+            self.pilha = []
+            self.mostra(self.home(), empilha=False)
+            return
+        if self.pagina == "inicio" and self.imprimindo():
+            self.mostra("imprimindo", empilha=False)
+        elif self.pagina == "imprimindo" and not self.imprimindo():
+            self.mostra("inicio", empilha=False)
+        sensor = self.o("filament_switch_sensor fila")
+        sem_fil = sensor.get("enabled") and sensor.get("filament_detected") is False
+        if self.pausado() and sem_fil and not self.ja_alertou_filamento:
+            self.ja_alertou_filamento = True
+            self.mostra("alerta_filamento")
+        if not self.pausado():
+            self.ja_alertou_filamento = False
+
+    async def reassina(self):
+        await asyncio.sleep(1)
+        try:
+            info = await self.mr.chama("server.info")
+            if info.get("klippy_state") == "ready":
+                r = await self.mr.chama("printer.objects.subscribe", objects=OBJETOS)
+                self.st = {}
+                self.status(r["status"])
+                lista = await self.mr.chama("printer.objects.list")
+                self.macros = sorted(o.split(" ", 1)[1] for o in lista["objects"] if o.startswith("gcode_macro ")
+                                     and not o.split(" ", 1)[1].startswith("_")
+                                     and o.split(" ", 1)[1].upper() not in MACROS_OCULTAS)
+            else:
+                self.st.setdefault("webhooks", {})["state"] = info.get("klippy_state", "startup")
+                self.st["webhooks"]["state_message"] = info.get("state_message", "")
+                self.automatico()
+                self.loop.call_later(3, lambda: self.loop.create_task(self.reassina()))
+        except Exception as e:     # moonraker reiniciando
+            log.info("aguardando moonraker: %s", e)
+            self.st.setdefault("webhooks", {})["state"] = "startup"
+            self.loop.call_later(3, lambda: self.loop.create_task(self.reconecta()))
+        self.sujo.set()
+
+    async def reconecta(self):
+        if not self.mr.w:
+            try:
+                await self.mr.conecta()
+            except OSError:
+                self.loop.call_later(3, lambda: self.loop.create_task(self.reconecta()))
+                return
+        await self.reassina()
+
+    def gcode(self, script):
+        log.info("gcode: %s", script.replace("\n", " | "))
+        self.loop.create_task(self._chama("printer.gcode.script", timeout=3600, script=script))
+
+    def rpc(self, metodo, **kw):
+        self.loop.create_task(self._chama(metodo, **kw))
+
+    async def _chama(self, metodo, **kw):
+        try:
+            return await self.mr.chama(metodo, **kw)
+        except Exception as e:
+            log.info("%s: %s", metodo, e)
+            self.aviso = (traduz(str(e)), time.time() + 6)
+            self.sujo.set()
+
+    def confirma(self, chave):
+        """Ações perigosas pedem um segundo toque em até 4 s."""
+        if time.time() < self.confirmar_em.get(chave, 0):
+            self.confirmar_em.pop(chave)
+            return True
+        self.confirmar_em = {chave: time.time() + 4}
+        self.aviso = ("toque de novo para confirmar", time.time() + 4)
+        self.sujo.set()
+        return False
+
+    # ---------------- valores comuns
+
+    def ip(self):
+        for dev in ("wlan0", "eth0"):
+            m = re.search(r"inet (\d+\.\d+\.\d+\.\d+)", sh("ip", "-4", "addr", "show", dev))
+            if m:
+                return m.group(1)
+        return "sem rede"
+
+    def pilula(self):
+        wh = self.o("webhooks").get("state")
+        if wh != "ready":
+            return ("● Erro", "perigo") if wh in ("shutdown", "error") else ("● Iniciando", "apagado")
+        est = self.estado()
+        rot, cor = STATUS.get(est, ("Pronta", "ok"))
+        ex = self.o("extruder")
+        if est == "printing" and ex.get("target", 0) > 0 and ex.get("temperature", 0) < ex["target"] - 5:
+            rot, cor = "Aquecendo", "quente"
+        return "● " + rot, cor
+
+    def info(self, padrao):
+        if self.aviso and time.time() < self.aviso[1]:
+            return self.aviso[0], "aviso"
+        return padrao, None
+
+    def temp(self, obj):
+        o = self.o(obj)
+        return o.get("temperature", 0), o.get("target", 0)
+
+    # ---------------- páginas
+
+    def desenha(self):
+        if not self.pagina:
+            return
+        getattr(self, "p_" + self.pagina)()
+
+    def barra_status(self):
+        txt, cor = self.pilula()
+        self.texto("status", txt, cor)
+        self.texto("ip", self.ip_cache)
+        self.texto("hora", time.strftime("%H:%M"))
+
+    def p_inicio(self):
+        self.barra_status()
+        for n, obj in (("bico", "extruder"), ("mesa", "heater_bed")):
+            cur, alvo = self.temp(obj)
+            self.texto(n, f"{cur:.0f}°")
+            self.texto(n + "_alvo", f"alvo {alvo:.0f}°" if alvo else "desligado")
+            self.barra(n + "_barra", cur / alvo if alvo else 0)
+        self.seleciona(())
+
+    def p_imprimindo(self):
+        self.barra_status()
+        ps, vs = self.o("print_stats"), self.o("virtual_sdcard")
+        nome = ps.get("filename", "")
+        if nome and nome not in self.meta:
+            self.meta[nome] = {}
+            self.loop.create_task(self.carrega_meta(nome))
+        md = self.meta.get(nome, {})
+        prog = self.o("display_status").get("progress") or vs.get("progress", 0)
+        self.texto("arquivo", nome)
+        self.texto("pct", f"{prog * 100:.0f}%")
+        self.barra("progresso", prog)
+        dur = ps.get("print_duration", 0)
+        est = md.get("estimated_time")
+        rest = est * (1 - prog) if est else (dur / prog - dur if prog > 0.01 else 0)
+        self.texto("restante", duracao(rest) if rest else "—")
+        self.texto("restante_sub", "fim " + time.strftime("%H:%M", time.localtime(time.time() + rest)) if rest else "")
+        info = ps.get("info") or {}
+        cl, tl = info.get("current_layer"), info.get("total_layer") or md.get("layer_count")
+        self.texto("camada", f"{cl or 0}/{tl}" if tl else "—")
+        z = (self.o("gcode_move").get("gcode_position") or [0, 0, 0])[2]
+        self.texto("camada_sub", f"Z {num(z, 2)} mm")
+        self.texto("veloc", f"{self.o('gcode_move').get('speed_factor', 1) * 100:.0f}%")
+        self.texto("veloc_sub", f"{self.o('motion_report').get('live_velocity', 0):.0f} mm/s")
+        for n, obj in (("bico", "extruder"), ("mesa", "heater_bed")):
+            cur, alvo = self.temp(obj)
+            self.texto(n, f"{cur:.0f}°")
+            self.texto(n + "_alvo", f"/{alvo:.0f}°")
+        self.texto("bico_info", f"vent. {self.o('fan').get('speed', 0) * 100:.0f}%")
+        cur, alvo = self.temp("heater_bed")
+        self.texto("mesa_info", "desligada" if not alvo else ("aquecida" if cur >= alvo - 2 else "aquecendo"))
+        if self.cache.get(("pausa",)) != self.pausado():
+            self.cache[("pausa",)] = self.pausado()
+            self.pinta_botao("pausar", "normal")
+        self.seleciona(["luz"] if self.o("output_pin caselight").get("value") else [])
+
+    async def carrega_meta(self, nome):
+        try:
+            self.meta[nome] = await self.mr.chama("server.files.metadata", filename=nome) or {}
+        except Exception:
+            pass
+        self.sujo.set()
+
+    async def carrega_arquivos(self):
+        try:
+            lista = await self.mr.chama("server.files.list", root="gcodes")
+            self.arquivos = [f["path"] for f in sorted(lista, key=lambda f: -f.get("modified", 0))]
+        except Exception as e:
+            self.aviso = (str(e), time.time() + 6)
+        self.sujo.set()
+
+    def p_arquivos(self):
+        n = len(self.arquivos)
+        self.texto("info", *self.info(f"{n} arquivo{'s' if n != 1 else ''}"))
+        self.off_arq = max(0, min(self.off_arq, n - 4))
+        for k in range(4):
+            i = self.off_arq + k
+            if i >= n:
+                self.esconde(f"linha{k}")
+                continue
+            self.mostra_linha(f"linha{k}")
+            nome = self.arquivos[i]
+            if nome not in self.meta:
+                self.meta[nome] = {}
+                self.loop.create_task(self.carrega_meta(nome))
+            md = self.meta[nome]
+            self.texto(f"nome{k}", re.sub(r"\.gcode$", "", os.path.basename(nome)))
+            det = []
+            if md.get("estimated_time"):
+                det.append(duracao(md["estimated_time"]))
+            if md.get("filament_type"):
+                det.append(md["filament_type"].split(";")[0])
+            if md.get("filament_total"):
+                det.append(f"{num(md['filament_total'] / 1000)} m")
+            self.texto(f"det{k}", "  ·  ".join(det) or os.path.dirname(nome) or " ")
+        self.barra("rolagem", min(1, 4 / n) if n else 1, self.off_arq / (n - 4) if n > 4 else 0)
+        self.seleciona(())
+
+    def p_confirmar(self):
+        nome = self.arquivo_escolhido
+        md = self.meta.get(nome, {})
+        self.texto("nome", re.sub(r"\.gcode$", "", os.path.basename(nome)))
+        self.texto("tempo", duracao(md["estimated_time"]) if md.get("estimated_time") else "—")
+        fil = [x for x in (md.get("filament_type", "").split(";")[0],
+                           f"{num(md['filament_total'] / 1000)} m" if md.get("filament_total") else "",
+                           f"{md['filament_weight_total']:.0f} g" if md.get("filament_weight_total") else "") if x]
+        self.texto("filamento", " · ".join(fil) or "—")
+        alt = [f"{num(md['object_height'])} mm" if md.get("object_height") else "",
+               f"{md['layer_count']} camadas" if md.get("layer_count") else ""]
+        self.texto("altura", " · ".join(x for x in alt if x) or "—")
+        self.texto("fatiador", " ".join(x for x in (md.get("slicer"), md.get("slicer_version")) if x) or "—")
+        self.seleciona(())
+
+    def p_menu(self):
+        est, _ = self.pilula()
+        self.texto("info", *self.info(f"{est[2:]}  ·  {self.ip_cache}"))
+        self.seleciona(["luz"] if self.o("output_pin caselight").get("value") else [])
+
+    def p_ajustes(self):
+        info = self.o("print_stats").get("info") or {}
+        rot = STATUS.get(self.estado(), ("Pronta",))[0]
+        cam = f"  ·  camada {info.get('current_layer')}/{info.get('total_layer')}" if info.get("total_layer") else ""
+        self.texto("info", *self.info(rot + cam))
+        gm = self.o("gcode_move")
+        z = (gm.get("homing_origin") or [0, 0, 0])[2]
+        self.texto("zoffset", ("+" if z >= 0 else "−") + num(abs(z), 3))
+        salvo = self.o("configfile").get("settings", {}).get("probe", {}).get("z_offset")
+        self.texto("zsalvo", f"mm  (salvo: {num(salvo, 3)})" if salvo is not None else "mm")
+        self.texto("velocidade", f"{gm.get('speed_factor', 1) * 100:.0f}%")
+        self.texto("fluxo", f"{gm.get('extrude_factor', 1) * 100:.0f}%")
+        self.texto("ventoinha", f"{self.o('fan').get('speed', 0) * 100:.0f}%")
+        passos = (0.01, 0.025, 0.05, 0.1)
+        self.seleciona([f"passo{passos.index(self.passo_z)}"])
+
+    def p_temperaturas(self):
+        self.texto("info", *self.info(self.pilula()[0][2:]))
+        for n, obj in (("bico", "extruder"), ("mesa", "heater_bed")):
+            cur, alvo = self.temp(obj)
+            self.texto(n, f"{cur:.0f}°")
+            self.texto(n + "_alvo", f"{alvo:.0f}°" if alvo else "desligado")
+        self.seleciona(())
+
+    def p_mover(self):
+        pos = self.o("toolhead").get("position") or [0, 0, 0]
+        homed = self.o("toolhead").get("homed_axes", "")
+        txt = f"X {num(pos[0])}   Y {num(pos[1])}   Z {num(pos[2], 2)}" if homed else "eixos sem home"
+        self.texto("info", *self.info(txt))
+        self.texto("z", num(pos[2], 2) if "z" in homed else "—")
+        self.seleciona([f"passo{(0.1, 1, 10, 50).index(self.passo_mov)}"])
+
+    def p_filamento(self):
+        s = self.o("filament_switch_sensor fila")
+        if not s.get("enabled"):
+            txt = "Sensor: desligado"
+        else:
+            txt = "Sensor: filamento presente" if s.get("filament_detected") else "Sensor: sem filamento"
+        self.texto("info", *self.info(txt))
+        cur, alvo = self.temp("extruder")
+        self.texto("bico", f"{cur:.0f}° / {alvo:.0f}°" if alvo else f"{cur:.0f}° (desligado)")
+        self.barra("bico_barra", cur / alvo if alvo else 0)
+        self.texto("sensor_txt", "Sensor: ligado" if s.get("enabled") else "Sensor: desligado",
+                   "ok" if s.get("enabled") else "apagado")
+        self.seleciona([f"material{self.material}"])
+
+    def p_calibracao(self):
+        self.texto("info", *self.info(self.pilula()[0][2:]))
+        cfg = self.o("configfile").get("settings", {})
+        zt = self.o("z_tilt")
+        self.texto("z_tilt_st", "ok · aplicado" if zt.get("applied") else "não aplicado", "ok" if zt.get("applied") else None)
+        bm = self.o("bed_mesh")
+        mat = bm.get("probed_matrix") or [[]]
+        if mat and mat[0]:
+            vals = [v for linha in mat for v in linha]
+            self.texto("malha_st", f"{len(mat[0])}×{len(mat)} · {num(max(vals) - min(vals), 3)} mm")
+        else:
+            self.texto("malha_st", "sem malha")
+        zo = cfg.get("probe", {}).get("z_offset")
+        self.texto("zoffset_st", f"{num(zo, 3)} mm" if zo is not None else "—")
+        sh_ = cfg.get("input_shaper", {})
+        self.texto("shaper_st", f"X {sh_.get('shaper_freq_x', 0):.0f} Hz · Y {sh_.get('shaper_freq_y', 0):.0f} Hz"
+                   if sh_ else "não calibrado")
+        for n, sec in (("pid_bico", "extruder"), ("pid_mesa", "heater_bed")):
+            ok = cfg.get(sec, {}).get("control") == "pid"
+            self.texto(n + "_st", "calibrado" if ok else "não calibrado", "ok" if ok else None)
+        self.seleciona(())
+
+    def p_sistema(self):
+        up = float((open("/proc/uptime").read().split() or [0])[0])
+        h, m = divmod(int(up) // 60, 60)
+        self.texto("info", *self.info(f"ligada há {h} h {m} min"))
+        v = self.versoes
+        for n in ("klipper", "moonraker", "mainsail"):
+            self.texto(n, v.get(n, "—"))
+        self.texto("tela", VERSAO)
+        self.texto("so", self.so)
+        t = [f"host {self.o('temperature_host host_mks_pi').get('temperature', 0):.0f}°",
+             f"placa {self.o('temperature_sensor mcu_placa_mae').get('temperature', 0):.0f}°",
+             f"cabeçote {self.o('temperature_sensor mcu_toolhead').get('temperature', 0):.0f}°"]
+        self.texto("temps", " · ".join(t))
+        self.seleciona(())
+
+    async def carrega_versoes(self):
+        self.versoes = {}
+        try:
+            r = await self.mr.chama("machine.update.status")
+            for n in ("klipper", "moonraker", "mainsail"):
+                vi = r.get("version_info", {}).get(n, {})
+                self.versoes[n] = vi.get("version") or vi.get("full_version_string", "—")
+        except Exception:
+            pass
+        self.sujo.set()
+
+    def p_ventoinhas(self):
+        self.texto("info", *self.info("o G-code pode mudar ao imprimir"))
+        self.texto("peca", f"{self.o('fan').get('speed', 0) * 100:.0f}%")
+        self.texto("lateral", f"{self.o('fan_generic Side_fan').get('speed', 0) * 100:.0f}%")
+        self.texto("filtro", f"{self.o('fan_generic Filter_fan').get('speed', 0) * 100:.0f}%")
+        self.seleciona(())
+
+    def p_macros(self):
+        n = len(self.macros)
+        pags = max(1, math.ceil(n / 8))
+        self.off_mac = max(0, min(self.off_mac, (pags - 1) * 8))
+        self.texto("info", *self.info(f"{self.off_mac // 8 + 1}/{pags}" + ("  ·  deslize para ver mais" if pags > 1 else "")))
+        for k in range(8):
+            i = self.off_mac + k
+            if i >= n:
+                self.esconde(f"macro{k}")
+            else:
+                self.mostra_linha(f"macro{k}")
+                self.texto(f"nome{k}", self.macros[i])
+        self.seleciona(())
+
+    def p_rede(self):
+        self.texto("info", *self.info(f"IP {self.ip_cache}"))
+        atual = self.ssid_atual
+        for k in range(4):
+            if k >= len(self.redes):
+                self.esconde(f"rede{k}")
+                continue
+            self.mostra_linha(f"rede{k}")
+            ssid, nivel, prot = self.redes[k]
+            self.texto(f"nome{k}", ssid)
+            self.texto(f"st{k}", "conectada" if ssid == atual else ("protegida" if prot else "aberta"),
+                       "ok" if ssid == atual else None)
+            self.sinal(f"sinal{k}", nivel)
+        eth = re.search(r"inet (\d+\.\d+\.\d+\.\d+)", sh("ip", "-4", "addr", "show", "eth0"))
+        self.texto("cabo", f"Cabo de rede: conectado ({eth.group(1)})" if eth else "Cabo de rede: desconectado")
+        self.seleciona([f"rede{k}" for k, r in enumerate(self.redes[:4]) if r[0] == atual])
+
+    def busca_redes(self):
+        sh("wpa_cli", "-i", "wlan0", "scan")
+        time.sleep(3)
+        redes = {}
+        for linha in sh("wpa_cli", "-i", "wlan0", "scan_results").splitlines()[1:]:
+            c = linha.split("\t")
+            if len(c) >= 5 and c[4] and "\\x00" not in c[4]:
+                dbm = int(c[2])
+                nivel = 4 if dbm > -55 else 3 if dbm > -67 else 2 if dbm > -75 else 1
+                if c[4] not in redes or redes[c[4]][1] < nivel:
+                    redes[c[4]] = (c[4], nivel, "WPA" in c[3] or "WEP" in c[3])
+        self.redes = sorted(redes.values(), key=lambda r: (r[0] != self.ssid_atual, -r[1]))
+
+    def p_teclado(self):
+        self.texto("titulo", f'Senha de "{self.rede_escolhida}"')
+        vis = "•" * max(0, len(self.senha) - 1) + self.senha[-1:]
+        self.texto("senha", vis or " ")
+        linhas = TECLAS[self.tec_modo]
+        for r in range(3):
+            for c in range(10):
+                if self.botao(f"k{r}{c}") is None:
+                    continue
+                ch = linhas[r][c] if c < len(linhas[r]) else ""
+                if not ch:
+                    self.esconde(f"k{r}{c}")
+                    continue
+                self.mostra_linha(f"k{r}{c}")
+                self.texto(f"t{r}{c}", ch.upper() if self.tec_shift else ch)
+        self.texto("modo_txt", "abc" if self.tec_modo == "123" else "123")
+        self.seleciona(["shift"] if self.tec_shift else [])
+
+    def conecta_wifi(self, ssid, senha):
+        def wpa(*a):
+            return sh("wpa_cli", "-i", "wlan0", *a).strip()
+        i = wpa("add_network")
+        if not i.isdigit():
+            return "sem acesso ao Wi-Fi"
+        wpa("set_network", i, "ssid", json.dumps(ssid))
+        if senha:
+            wpa("set_network", i, "psk", json.dumps(senha))
+        else:
+            wpa("set_network", i, "key_mgmt", "NONE")
+        wpa("enable_network", i)
+        wpa("select_network", i)
+        for _ in range(20):
+            time.sleep(1)
+            if f"ssid={ssid}" in sh("wpa_cli", "-i", "wlan0", "status"):
+                # remove as outras redes salvas e grava a configuração
+                for linha in wpa("list_networks").splitlines()[1:]:
+                    nid = linha.split("\t")[0]
+                    if nid != i:
+                        wpa("remove_network", nid)
+                wpa("save_config")
+                return None
+        wpa("remove_network", i)
+        wpa("reconfigure")
+        return "não conectou (senha?)"
+
+    def p_alerta_cancelar(self):
+        ps = self.o("print_stats")
+        prog = self.o("display_status").get("progress", 0)
+        self.texto("linha0", f"{re.sub(r'.gcode$', '', ps.get('filename', ''))} · {prog * 100:.0f}% concluído")
+        self.texto("linha1", "O cabeçote vai para o fundo e o aquecimento desliga.")
+
+    def p_alerta_filamento(self):
+        cl = (self.o("print_stats").get("info") or {}).get("current_layer")
+        self.texto("linha0", f"A impressão foi pausada na camada {cl}." if cl else "A impressão foi pausada.")
+        self.texto("linha1", "Troque o filamento e toque em Retomar.")
+
+    def p_alerta_erro(self):
+        wh = self.o("webhooks")
+        msg = traduz((wh.get("state_message") or "Klipper parado").strip().splitlines()[0])
+        self.texto("linha0", "O Klipper desligou os motores e o aquecimento.")
+        # quebra o motivo em até 3 linhas de 376 px
+        palavras, linhas, atual = ("Motivo: " + msg).split(), [], ""
+        for p in palavras:
+            if self.largura(0, (atual + " " + p).strip()) > 376 and atual:
+                linhas.append(atual)
+                atual = p
+            else:
+                atual = (atual + " " + p).strip()
+        linhas.append(atual)
+        for k in range(3):
+            self.texto(f"linha{k + 1}", linhas[k] if k < len(linhas) else "")
+
+    # ---------------- toque
+
+    def msg_tela(self, msg):
+        if len(msg) == 6 and msg[0] == 0x67:
+            x, y, ev = msg[1] << 8 | msg[2], msg[3] << 8 | msg[4], msg[5]
+            self.toque(x, y, ev)
+        elif msg[:1] == b"\x88" or msg == b"\x00\x00\x00":
+            log.info("tela reiniciou")           # liga a 9600 de novo: reabre tudo
+            self.loop.call_later(1, self.reinicia_tela)
+
+    def reinicia_tela(self):
+        self.tela.abre()
+        self.mostra(self.pagina or self.home(), empilha=False)
+
+    def acha_botao(self, x, y):
+        melhor, dist = None, 9
+        for b in self.pg()["botoes"]:
+            if self.cache.get(("x", b["n"])):
+                continue
+            dx = max(b["x"] - x, 0, x - (b["x"] + b["w"]))
+            dy = max(b["y"] - y, 0, y - (b["y"] + b["h"]))
+            d = max(dx, dy)
+            if d < dist:
+                melhor, dist = b["n"], d
+        return melhor
+
+    def toque(self, x, y, ev):
+        self.ultimo_toque = time.time()
+        if self.apagada:
+            if not ev:
+                self.apagada = False
+                self.tela.cmd("dim=100")
+            return
+        if ev:
+            self.toque_ini = (x, y)
+            n = self.acha_botao(x, y)
+            if n:
+                self.apertado = n
+                self.pinta_botao(n, "press")
+                self.desenha()
+            return
+        n, self.apertado = self.apertado, None
+        if self.toque_ini and self.pagina in ("arquivos", "macros"):
+            dy = y - self.toque_ini[1]
+            if abs(dy) > 40:                    # deslizar
+                if n:
+                    self.pinta_botao(n, "press" if n in self.sel else "normal")
+                passo = 4 if self.pagina == "arquivos" else 8
+                attr = "off_arq" if self.pagina == "arquivos" else "off_mac"
+                setattr(self, attr, max(0, getattr(self, attr) + (-passo if dy > 0 else passo)))
+                self.cache = {k: v for k, v in self.cache.items() if k[0] == "x"}
+                self.desenha()
+                return
+        if not n:
+            return
+        self.pinta_botao(n, "press" if n in self.sel else "normal")
+        try:
+            self.acao(n)
+        except Exception:
+            log.exception("ação %s", n)
+        self.desenha()
+
+    def acao(self, n):
+        pg = self.pagina
+        if n in ("voltar", "voltar2"):
+            return self.volta()
+        if pg == "inicio":
+            destino = {"card_bico": "temperaturas", "card_mesa": "temperaturas", "temperatura": "temperaturas",
+                       "imprimir": "arquivos", "mover": "mover", "menu": "menu"}[n]
+            if destino == "arquivos":
+                self.off_arq = 0
+                self.loop.create_task(self.carrega_arquivos())
+            self.mostra(destino)
+        elif pg == "imprimindo":
+            if n == "pausar":
+                self.gcode("RESUME" if self.pausado() else "PAUSE")
+            elif n == "ajustes":
+                self.mostra("ajustes")
+            elif n == "luz":
+                self.luz()
+            elif n == "cancelar":
+                self.mostra("alerta_cancelar")
+            elif n.startswith("card_"):
+                self.mostra("temperaturas")
+        elif pg == "arquivos" and n.startswith("linha"):
+            i = self.off_arq + int(n[-1])
+            if i < len(self.arquivos):
+                self.arquivo_escolhido = self.arquivos[i]
+                self.mostra("confirmar")
+        elif pg == "confirmar" and n == "imprimir":
+            self.rpc("printer.print.start", filename=self.arquivo_escolhido)
+            self.pilha = []
+            self.mostra("imprimindo", empilha=False)
+        elif pg == "menu":
+            if n == "luz":
+                self.luz()
+            elif n == "motores":
+                self.gcode("M84")
+                self.aviso = ("motores desligados", time.time() + 3)
+            elif n == "rede":
+                self.ssid_atual = self.ssid()
+                self.mostra("rede")
+                self.loop.run_in_executor(None, self._busca_e_redesenha)
+            elif n == "sistema":
+                self.loop.create_task(self.carrega_versoes())
+                self.mostra("sistema")
+            else:
+                self.mostra(n)
+        elif pg == "ajustes":
+            self.a_ajustes(n)
+        elif pg == "temperaturas":
+            self.a_temperaturas(n)
+        elif pg == "mover":
+            self.a_mover(n)
+        elif pg == "filamento":
+            self.a_filamento(n)
+        elif pg == "calibracao":
+            self.a_calibracao(n)
+        elif pg == "rede":
+            self.a_rede(n)
+        elif pg == "teclado":
+            self.a_teclado(n)
+        elif pg == "sistema":
+            self.a_sistema(n)
+        elif pg == "ventoinhas":
+            self.a_ventoinhas(n)
+        elif pg == "macros" and n.startswith("macro"):
+            i = self.off_mac + int(n[-1])
+            if i < len(self.macros):
+                self.gcode(self.macros[i])
+                self.aviso = (f"{self.macros[i]} enviado", time.time() + 3)
+        elif pg == "alerta_cancelar":
+            if n == "sim":
+                self.gcode("CANCEL_PRINT")
+            self.volta()
+        elif pg == "alerta_filamento":
+            if n == "retomar":
+                self.gcode("RESUME")
+                self.volta()
+            else:
+                self.mostra("filamento")
+        elif pg == "alerta_erro":
+            if n == "reiniciar":
+                self.rpc("printer.firmware_restart")
+            else:
+                self.pilha = []
+                self.mostra("sistema", empilha=False)
+
+    def luz(self):
+        on = self.o("output_pin caselight").get("value")
+        self.gcode(f"SET_PIN PIN=caselight VALUE={0 if on else 1}")
+
+    def a_ajustes(self, n):
+        gm = self.o("gcode_move")
+        if n in ("z_baixar", "z_subir"):
+            d = self.passo_z if n == "z_subir" else -self.passo_z
+            self.gcode(f"SET_GCODE_OFFSET Z_ADJUST={d:+.3f} MOVE=1")
+        elif n.startswith("passo"):
+            self.passo_z = (0.01, 0.025, 0.05, 0.1)[int(n[-1])]
+        elif n.startswith("velocidade_"):
+            v = gm.get("speed_factor", 1) * 100 + (10 if n.endswith("mais") else -10)
+            self.gcode(f"M220 S{max(10, min(300, v)):.0f}")
+        elif n.startswith("fluxo_"):
+            v = gm.get("extrude_factor", 1) * 100 + (1 if n.endswith("mais") else -1)
+            self.gcode(f"M221 S{max(50, min(150, v)):.0f}")
+        elif n.startswith("ventoinha_"):
+            v = self.o("fan").get("speed", 0) * 100 + (10 if n.endswith("mais") else -10)
+            self.gcode(f"M106 S{max(0, min(100, v)) * 2.55:.0f}")
+        elif n == "salvar_z":
+            if self.imprimindo():
+                self.aviso = ("salve depois que a impressão terminar", time.time() + 4)
+            elif abs((gm.get("homing_origin") or [0, 0, 0])[2]) < 0.0005:
+                self.aviso = ("nada para salvar", time.time() + 3)
+            elif self.confirma("salvar_z"):
+                self.gcode("Z_OFFSET_APPLY_PROBE\nSAVE_CONFIG")
+
+    def a_temperaturas(self, n):
+        presets = {"pla": (200, 60), "petg": (240, 80), "abs": (250, 100), "desligar": (0, 0)}
+        if n in presets:
+            b, m = presets[n]
+            self.gcode(f"SET_HEATER_TEMPERATURE HEATER=extruder TARGET={b}\n"
+                       f"SET_HEATER_TEMPERATURE HEATER=heater_bed TARGET={m}")
+            return
+        obj, heater, maxt = ("extruder", "extruder", 300) if n.startswith("bico") else ("heater_bed", "heater_bed", 110)
+        _, alvo = self.temp(obj)
+        alvo = max(0, min(maxt, alvo + (5 if n.endswith("mais") else -5)))
+        self.gcode(f"SET_HEATER_TEMPERATURE HEATER={heater} TARGET={alvo:.0f}")
+
+    def a_mover(self, n):
+        if n.startswith("passo"):
+            self.passo_mov = (0.1, 1, 10, 50)[int(n[-1])]
+            return
+        mov = {"x_mais": ("X", 1), "x_menos": ("X", -1), "y_mais": ("Y", 1), "y_menos": ("Y", -1),
+               "z_mais": ("Z", 1), "z_menos": ("Z", -1)}
+        if n in mov:
+            eixo, s = mov[n]
+            f = 600 if eixo == "Z" else 6000
+            self.gcode(f"SAVE_GCODE_STATE NAME=sk1tela\nG91\nG1 {eixo}{s * self.passo_mov:g} F{f}\n"
+                       f"RESTORE_GCODE_STATE NAME=sk1tela")
+        elif n == "home_xy":
+            self.gcode("G28 X Y")
+        elif n == "home_tudo":
+            self.gcode("G28")
+        elif n == "home_z":
+            self.gcode("G28 Z")
+        elif n == "motores":
+            self.gcode("M84")
+
+    def a_filamento(self, n):
+        temp = MATERIAIS[self.material][1]
+        if n.startswith("material"):
+            self.material = int(n[-1])
+            self.gcode(f"SET_HEATER_TEMPERATURE HEATER=extruder TARGET={MATERIAIS[self.material][1]}")
+        elif n == "carregar":
+            self.gcode(f"LOAD_MATERIAL TEMP={temp}")
+        elif n == "descarregar":
+            self.gcode(f"UNLOAD_MATERIAL TEMP={temp}")
+        elif n.startswith("extrudar"):
+            mm = (-10, -1, 1, 10)[int(n[-1])]
+            self.gcode(f"SAVE_GCODE_STATE NAME=sk1tela\nM83\nG1 E{mm} F300\nRESTORE_GCODE_STATE NAME=sk1tela")
+        elif n == "sensor":
+            on = self.o("filament_switch_sensor fila").get("enabled")
+            self.gcode(f"SET_FILAMENT_SENSOR SENSOR=fila ENABLE={0 if on else 1}")
+
+    def a_calibracao(self, n):
+        if self.imprimindo():
+            self.aviso = ("indisponível durante a impressão", time.time() + 4)
+            return
+        cmds = {"z_tilt": "G28\nZ_TILT_ADJUST",
+                "malha": "G28\nBED_MESH_CALIBRATE\nBED_MESH_PROFILE SAVE=default\nSAVE_CONFIG",
+                "shaper": "CALIBRAR_INPUT_SHAPER",
+                "pid_bico": "PID_CALIBRATE HEATER=extruder TARGET=200\nSAVE_CONFIG",
+                "pid_mesa": "PID_CALIBRATE HEATER=heater_bed TARGET=60\nSAVE_CONFIG"}
+        if n == "zoffset":
+            self.aviso = ("use o Mainsail: PROBE_CALIBRATE", time.time() + 5)
+        elif n in cmds and self.confirma(n):
+            self.gcode(cmds[n])
+            self.aviso = ("executando…", time.time() + 5)
+
+    def a_rede(self, n):
+        if n == "buscar":
+            self.aviso = ("buscando redes…", time.time() + 4)
+            self.loop.run_in_executor(None, self._busca_e_redesenha)
+        elif n == "outra":
+            self.aviso = ("rede oculta: use sk1-wifi-setup", time.time() + 5)
+        elif n.startswith("rede"):
+            k = int(n[-1])
+            if k < len(self.redes):
+                ssid, _, prot = self.redes[k]
+                if ssid == self.ssid_atual:
+                    return
+                self.rede_escolhida, self.senha, self.tec_modo, self.tec_shift = ssid, "", "abc", False
+                if prot:
+                    self.mostra("teclado")
+                else:
+                    self._conecta(ssid, "")
+
+    def _busca_e_redesenha(self):
+        self.busca_redes()
+        self.loop.call_soon_threadsafe(self._redesenha_rede)
+
+    def _redesenha_rede(self):
+        if self.pagina == "rede":
+            self.cache = {}
+            self.mostra("rede", empilha=False)
+
+    def a_teclado(self, n):
+        if n == "conectar":
+            self._conecta(self.rede_escolhida, self.senha)
+            self.volta()
+        elif n == "shift":
+            self.tec_shift = not self.tec_shift
+            self.cache = {k: v for k, v in self.cache.items() if k[0] == "x"}
+        elif n == "modo":
+            self.tec_modo = "123" if self.tec_modo == "abc" else "abc"
+            self.cache = {}
+            self.mostra("teclado", empilha=False)
+        elif n == "espaco":
+            self.senha += " "
+        elif n == "apagar":
+            self.senha = self.senha[:-1]
+        elif n.startswith("k"):
+            r, c = int(n[1]), int(n[2])
+            linha = TECLAS[self.tec_modo][r]
+            if c < len(linha) and len(self.senha) < 63:
+                self.senha += linha[c].upper() if self.tec_shift else linha[c]
+
+    def _conecta(self, ssid, senha):
+        self.aviso = (f"conectando a {ssid}…", time.time() + 25)
+
+        def tarefa():
+            erro = self.conecta_wifi(ssid, senha)
+            self.ip_cache = self.ip()
+            self.ssid_atual = self.ssid()
+            self.aviso = (erro, time.time() + 6) if erro else (f"conectada a {ssid}", time.time() + 4)
+            self.loop.call_soon_threadsafe(self._redesenha_rede)
+        self.loop.run_in_executor(None, tarefa)
+
+    def ssid(self):
+        m = re.search(r"^ssid=(.*)$", sh("wpa_cli", "-i", "wlan0", "status"), re.M)
+        return m.group(1) if m else None
+
+    def a_sistema(self, n):
+        acoes = {"reiniciar_klipper": "printer.restart", "reiniciar_firmware": "printer.firmware_restart",
+                 "reiniciar_host": "machine.reboot", "desligar": "machine.shutdown"}
+        if n in acoes:
+            if self.imprimindo() and n != "reiniciar_klipper":
+                self.aviso = ("indisponível durante a impressão", time.time() + 4)
+            elif self.confirma(n):
+                self.rpc(acoes[n])
+
+    def a_ventoinhas(self, n):
+        alvo, _, op = n.partition("_")
+        if n == "desligar_todas":
+            self.gcode("M107\nSET_FAN_SPEED FAN=Side_fan SPEED=0\nSET_FAN_SPEED FAN=Filter_fan SPEED=0")
+            return
+        obj = {"peca": "fan", "lateral": "fan_generic Side_fan", "filtro": "fan_generic Filter_fan"}[alvo]
+        v = self.o(obj).get("speed", 0)
+        v = {"desl": 0, "max": 1, "menos": v - .1, "mais": v + .1}[op]
+        v = max(0, min(1, round(v, 2)))
+        if alvo == "peca":
+            self.gcode(f"M106 S{v * 255:.0f}")
+        else:
+            self.gcode(f"SET_FAN_SPEED FAN={'Side_fan' if alvo == 'lateral' else 'Filter_fan'} SPEED={v:.2f}")
+
+    # ---------------- laços
+
+    async def redesenho(self):
+        while True:
+            await self.sujo.wait()
+            self.sujo.clear()
+            try:
+                self.desenha()
+            except Exception:
+                log.exception("desenho")
+            await asyncio.sleep(0.25)       # no máximo 4 atualizações por segundo
+
+    async def relogio(self):
+        n = 0
+        while True:
+            await asyncio.sleep(2)
+            n += 1
+            if n % 5 == 0:
+                self.ip_cache = await self.loop.run_in_executor(None, self.ip)
+            # tela apaga após 10 min sem toque (fora de impressão); o 1º toque só acende
+            if not self.apagada and not self.imprimindo() and time.time() - self.ultimo_toque > 600:
+                self.apagada = True
+                self.tela.cmd("dim=8")
+            # vigia: a tela responde ao "get dim"; se não responder, reabre (reinício, cabo)
+            self.tela.cmd("get dim")
+            if time.time() - self.tela.ultima_resposta > 12:
+                log.warning("tela sem resposta; reabrindo")
+                await self.loop.run_in_executor(None, self.tela.abre)
+                self.tela.ultima_resposta = time.time()
+                self.mostra(self.pagina or self.home(), empilha=False)
+            self.sujo.set()
+
+    async def roda(self):
+        self.ip_cache, self.ssid_atual, self.versoes, self.arquivo_escolhido = self.ip(), None, {}, ""
+        rel = {}
+        try:
+            rel = dict(l.strip().split("=", 1) for l in open("/etc/armbian-release") if "=" in l)
+        except OSError:
+            pass
+        deb = open("/etc/debian_version").read().strip() if os.path.exists("/etc/debian_version") else ""
+        self.so = f"Armbian {rel.get('VERSION', '?').split('-')[0]} · Debian {deb.split('.')[0]}"
+        await self.loop.run_in_executor(None, self.tela.abre)
+        self.st["webhooks"] = {"state": "startup"}
+        self.mostra("inicio", empilha=False)
+        await self.reconecta()
+        await asyncio.gather(self.redesenho(), self.relogio())
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--layout", default=os.path.join(AQUI, "layout.json"))
+    ap.add_argument("--port", default="/dev/ttyS1")
+    ap.add_argument("--sock", default=os.path.expanduser("~/printer_data/comms/moonraker.sock"))
+    ap.add_argument("-v", action="store_true")
+    a = ap.parse_args()
+    logging.basicConfig(level=logging.DEBUG if a.v else logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    app = App(a)
+    loop.run_until_complete(app.roda())
+
+
+if __name__ == "__main__":
+    main()
