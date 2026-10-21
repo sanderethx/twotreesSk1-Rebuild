@@ -719,8 +719,10 @@ class App:
         self.seleciona(())
 
     def p_rede(self):
-        # lista normal, 4 por página; busca_redes() já põe a rede conectada em primeiro
+        # lista normal, 4 por página, com a rede conectada em primeiro (reordena a cada
+        # desenho: a conectada muda depois de uma conexão, sem nova busca)
         atual = self.ssid_atual
+        self.redes.sort(key=lambda r: (r[0] != atual, -r[1]))
         pags = max(1, math.ceil(len(self.redes) / 4))
         self.off_rede = max(0, min(self.off_rede, (pags - 1) * 4))
         pag = f"  ·  {self.off_rede // 4 + 1}/{pags} deslize" if pags > 1 else ""
@@ -1152,6 +1154,7 @@ class App:
             erro = self.conecta_wifi(ssid, senha, oculta)
             self.ip_cache = self.ip()
             self.ssid_atual = self.ssid()
+            self.off_rede = 0
             self.aviso = (erro, time.time() + 6) if erro else (f"conectada a {ssid}", time.time() + 4)
             self.loop.call_soon_threadsafe(self._redesenha_rede)
         self.loop.run_in_executor(None, tarefa)
