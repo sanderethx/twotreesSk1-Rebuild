@@ -109,11 +109,11 @@ class P(Page):
         self.barras.append(dict(n=n, x=round(x), y=round(y), w=round(w), h=round(h), cor=cor, fundo=PANEL2,
                                 frac=frac))
 
-    def mini(self, n, x, y, lado):
+    def mini(self, n, x, y, lado, comp):
         """Miniatura do arquivo: o espaço fica com um cubo genérico até o cliente desenhar."""
         self.box(x, y, lado, lado, fill=(20, 22, 27), r=8)
         self.thumb(x + lado * .1, y + lado * .1, lado * .8, LINE)
-        self.minis.append(dict(n=n, x=round(x), y=round(y), w=round(lado), h=round(lado)))
+        self.minis.append(dict(n=n, x=round(x), y=round(y), w=round(lado), h=round(lado), comp=comp))
 
     def sinal(self, n, x, y):
         self.sinais.append(dict(n=n, x=round(x), y=round(y)))
@@ -190,7 +190,7 @@ def botao_pausa(p, x, y, w, h, retomar=False):
 
 def imprimindo(p):
     p.statusbar()
-    p.mini("mini", 8, 30, 116)
+    p.mini("mini", 8, 30, 116, "ep0")
     x0 = 132
     p.t("arquivo", x0, 32, 280, 16, 0, TEXT, "esq", "Suporte_celular_PETG.gcode")
     p.t("pct", 416, 52, 56, 24, 2, A, "dir", "62%")
@@ -234,7 +234,7 @@ def arquivos(p):
     for k, (nome, det) in enumerate(exemplos):
         y = 30 + k * 60
         p.b(f"linha{k}", 8, y, 452, 54)
-        p.mini(f"mini{k}", 13, y + 4, 46)
+        p.mini(f"mini{k}", 13, y + 4, 46, f"ep{2 + k}")
         p.t(f"nome{k}", 68, y + 9, 360, 16, 0, TEXT, "esq", nome)
         p.t(f"det{k}", 68, y + 29, 360, 16, 0, MUTED, "esq", det)
         p.ic_chev(446, y + 27, 18, MUTED)
@@ -243,7 +243,7 @@ def arquivos(p):
 
 def confirmar(p):
     p.topo("Imprimir?")
-    p.mini("mini", 8, 30, 176)
+    p.mini("mini", 8, 30, 176, "ep1")
     p.t("nome", 196, 30, 276, 24, 2, TEXT, "esq", "Suporte_celular_PETG")
     for k, (n, lab, val) in enumerate((("tempo", "Tempo estimado", "1h 24m"), ("filamento", "Filamento", "PETG · 4,2 m · 12 g"),
                                        ("altura", "Altura", "38,4 mm · 210 camadas"),
@@ -580,6 +580,34 @@ def icone_splash(p, cx, cy, r):
     p.line([(lx + a, ly + a), (lx + a + r * .42, ly + a + r * .42)], A, w=4)
 
 
+def zoffset(p):
+    """Assistente de z-offset com papel (PROBE_CALIBRATE / TESTZ / ACCEPT)."""
+    p.topo("Z-offset com papel", "Bico sobre o centro da mesa")
+    p.box(8, 30, 232, 234)
+    p.ic_nozzle_z(30, 50, 16, A)
+    p.label(48, 50, "Ajuste com papel", "s", 13, anchor="lm")
+    for k, linha in enumerate(("1. Coloque uma folha sob o bico.", "2. Suba ou baixe até o papel",
+                               "    raspar levemente ao puxar.", "3. Toque em Aceitar.")):
+        p.label(20, 74 + k * 16, linha, "r", 9.5, fill=MUTED, anchor="lm")
+    p.label(124, 148, "Z atual (mm)", "m", 10, fill=MUTED, anchor="mm")
+    p.t("z", 18, 160, 212, 40, 3, TEXT, "centro", "1,094")
+    p.t("zsalvo", 18, 206, 212, 16, 0, MUTED, "centro", "salvo: 1,094 mm")
+    p.t("msg", 18, 236, 212, 16, 0, MUTED, "centro", "Aguardando o probe…")
+    for y, n, icon, label in ((30, "z_subir", "plus", "Subir"), (92, "z_baixar", "minus", "Baixar")):
+        p.b(n, 248, y, 224, 56, fill=PANEL2)
+        p.icone(icon, 290, y + 28, 22, A)
+        p.label(314, y + 28, label, "s", 13, anchor="lm")
+    p.label(248, 160, "Passo (mm)", "m", 10, fill=MUTED, anchor="lm")
+    p.chips("passo", 248, 172, 224, ("0,01", "0,05", "0,1", "1"), 1, h=30)
+    p.b("cancelar", 248, 212, 108, 52, fill=VERMELHO_ESCURO)
+    p.label(302, 238, "Cancelar", "s", 12, fill=DANGER, anchor="mm")
+    p.b("aceitar", 364, 212, 108, 52, fill=A)
+    p.label(418, 238, "Aceitar", "b", 13, fill=BG, anchor="mm")
+
+
+PAGINAS_EXTRAS = (("zoffset", zoffset),)
+
+
 def extras():
     """Imagem com variações de botões, recortadas com xpic (origem != destino)."""
     sprites = {}
@@ -650,6 +678,7 @@ def main():
             os.remove(os.path.join(OUT, fn))
     layout = {"tela": [W, H], "paginas": {}, "fontes": {}, "cores": {}}
     previas, avisos = [], []
+    nomes = [f"{k}  {n}  (imagens {2 * k} e {2 * k + 1})" for k, (n, _) in enumerate(PAGINAS)]
     for k, (nome, fn) in enumerate(PAGINAS):
         fundo, press = P(nome), P(nome, press=True)
         fn(fundo)
@@ -682,11 +711,29 @@ def main():
     splash(sp)
     sp.save(os.path.join(OUT, f"{n_extras + 1:02d}-splash.png"))
     previas.append(Image.open(previa(sp, sp).save(os.path.join(OUT, "previa", "splash.png"))))
+    nomes.append(f"splash  (imagem {n_extras + 1}: pic da page0 no editor)")
     avisos += checa("splash", sp.textos)
     for t in sp.textos:
         t["botao"] = None
     layout["paginas"]["splash"] = dict(fundo=n_extras + 1, press=n_extras + 1, textos=cor(sp.textos), botoes=[],
                                        barras=[], miniaturas=[], sinais=[])
+    # páginas acrescentadas depois: imagens no fim, para não renumerar as anteriores
+    for k, (nome, fn) in enumerate(PAGINAS_EXTRAS):
+        i = n_extras + 2 + 2 * k
+        fundo, press = P(nome), P(nome, press=True)
+        fn(fundo)
+        fn(press)
+        fundo.save(os.path.join(OUT, f"{i:02d}-{nome}-fundo.png"))
+        press.save(os.path.join(OUT, f"{i + 1:02d}-{nome}-press.png"))
+        previas.append(Image.open(previa(fundo, press).save(os.path.join(OUT, "previa", f"{nome}.png"))))
+        nomes.append(f"{nome}  (imagens {i} e {i + 1})")
+        avisos += checa(nome, fundo.textos)
+        for t in fundo.textos:
+            cx, cy = t["x"] + t["w"] / 2, t["y"] + t["h"] / 2
+            t["botao"] = next((b["n"] for b in fundo.botoes if b["x"] <= cx < b["x"] + b["w"]
+                               and b["y"] <= cy < b["y"] + b["h"]), None)
+        layout["paginas"][nome] = dict(fundo=i, press=i + 1, textos=cor(fundo.textos), botoes=fundo.botoes,
+                                       barras=cor(fundo.barras), miniaturas=fundo.minis, sinais=fundo.sinais)
     for fid, f in FONTES.items():
         fonte = tela_font(fid)
         layout["fontes"][fid] = dict(altura=f["altura"],
@@ -712,7 +759,7 @@ def main():
         d.text((x, y), rot, font=lab, fill=TEXT)
         sheet.paste(im, (x, y + 22))
     sheet.save(os.path.join(OUT, "previa", "prancha.png"))
-    print(f"{len(PAGINAS)} páginas + abertura, {n_extras + 2} imagens")
+    print(f"{len(PAGINAS) + len(PAGINAS_EXTRAS)} páginas + abertura, {n_extras + 2 + 2 * len(PAGINAS_EXTRAS)} imagens")
     print("\n".join(avisos) if avisos else "todos os textos cabem")
 
 
