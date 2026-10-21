@@ -170,8 +170,8 @@ def inicio(p):
         p.b("card_" + n, x, 30, 228, 118)
         p.icone(icon, x + 22, 52, 20, HOT)
         p.label(x + 40, 45, label, "m", 12, fill=MUTED)
-        p.t(n, x + 14, 64, 150, 56, 1, TEXT, "esq", "215°" if n == "bico" else "60°")
-        p.t(n + "_alvo", x + 114, 98, 100, 16, 0, MUTED, "dir", "alvo 215°" if n == "bico" else "alvo 60°")
+        p.t(n, x + 14, 64, 116, 56, 1, TEXT, "esq", "215°" if n == "bico" else "60°")
+        p.t(n + "_alvo", x + 132, 98, 82, 16, 0, MUTED, "dir", "alvo 215°" if n == "bico" else "alvo 60°")
         p.barra(n + "_barra", x + 14, 128, 200, 6, HOT, 1.0)
     bw = (W - 16 - 3 * 8) / 4
     for k, (n, icon, label) in enumerate((("imprimir", "play", "Imprimir"), ("mover", "move", "Mover"),
@@ -593,6 +593,11 @@ def previa(fundo, press):
 
 def checa(nome, textos):
     avisos = []
+    # textos que se sobrepõem: redesenhar um apaga parte do outro
+    for i, a in enumerate(textos):
+        for b in textos[i + 1:]:
+            if a["x"] < b["x"] + b["w"] and b["x"] < a["x"] + a["w"] and a["y"] < b["y"] + b["h"] and b["y"] < a["y"] + a["h"]:
+                avisos.append(f"  {nome}: {a['n']} e {b['n']} se sobrepõem")
     for c in textos:
         w = largura(c["f"], c["ex"])
         if w > c["w"]:
