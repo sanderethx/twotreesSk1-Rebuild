@@ -1,0 +1,18 @@
+[Unit]
+Description=SK1: programa da tela TJC (sk1-tela)
+After=moonraker.service
+Wants=moonraker.service
+
+[Service]
+Type=simple
+User=mks
+Group=mks
+SupplementaryGroups=dialout netdev
+WorkingDirectory=/home/mks/sk1/tela/cliente
+ExecStart=/home/mks/klippy-env/bin/python -u /home/mks/sk1/tela/cliente/sk1tela.py
+Restart=always
+RestartSec=3
+Nice=5
+
+[Install]
+WantedBy=multi-user.target
