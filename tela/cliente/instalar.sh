@@ -31,5 +31,7 @@ if [ -f "$ASVC" ]; then
     fi
 fi
 
+# grava tudo no eMMC já (o rootfs usa commit longo; desligar logo depois perdia os arquivos)
+sync
 sleep 3
 systemctl --no-pager --lines=5 status sk1-tela.service
