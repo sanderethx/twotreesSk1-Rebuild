@@ -718,20 +718,14 @@ class App:
                 self.texto(f"nome{k}", self.macros[i])
         self.seleciona(())
 
-    def passo_rede(self):
-        """A rede conectada fica fixa na 1ª linha; as outras rolam nas demais."""
-        return 3 if any(r[0] == self.ssid_atual for r in self.redes) else 4
-
     def p_rede(self):
+        # lista normal, 4 por página; busca_redes() já põe a rede conectada em primeiro
         atual = self.ssid_atual
-        fixa = [r for r in self.redes if r[0] == atual]
-        outras = [r for r in self.redes if r[0] != atual]
-        passo = self.passo_rede()
-        pags = max(1, math.ceil(len(outras) / passo))
-        self.off_rede = max(0, min(self.off_rede, (pags - 1) * passo))
-        pag = f"  ·  {self.off_rede // passo + 1}/{pags} deslize" if pags > 1 else ""
+        pags = max(1, math.ceil(len(self.redes) / 4))
+        self.off_rede = max(0, min(self.off_rede, (pags - 1) * 4))
+        pag = f"  ·  {self.off_rede // 4 + 1}/{pags} deslize" if pags > 1 else ""
         self.texto("info", *self.info(f"IP {self.ip_cache}{pag}"))
-        vis = self.rede_vis = fixa + outras[self.off_rede:self.off_rede + passo]
+        vis = self.rede_vis = self.redes[self.off_rede:self.off_rede + 4]
         for k in range(4):
             if k >= len(vis):
                 self.esconde(f"rede{k}")
@@ -892,7 +886,7 @@ class App:
             if abs(dy) > 40:                    # deslizar
                 if n:
                     self.pinta_botao(n, "press" if n in self.sel else "normal")
-                passo = {"macros": 8, "arquivos": 4}.get(self.pagina) or self.passo_rede()
+                passo = 8 if self.pagina == "macros" else 4
                 attr = {"arquivos": "off_arq", "macros": "off_mac", "rede": "off_rede"}[self.pagina]
                 setattr(self, attr, max(0, getattr(self, attr) + (-passo if dy > 0 else passo)))
                 self.cache = {k: v for k, v in self.cache.items() if k[0] == "x"}
