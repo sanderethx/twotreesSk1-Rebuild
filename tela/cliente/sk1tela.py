@@ -31,6 +31,7 @@ STATUS = {  # rótulo, cor (nome em layout["cores"])
     "standby": ("Pronta", "ok"), "printing": ("Imprimindo", "ciano"), "paused": ("Pausada", "aviso"),
     "complete": ("Concluída", "ok"), "cancelled": ("Cancelada", "apagado"), "error": ("Erro", "perigo"),
 }
+WPA = "/usr/sbin/wpa_cli"            # /usr/sbin não está no PATH do usuário mks
 MATERIAIS = (("PLA", 200, 60), ("PETG", 240, 80), ("ABS", 250, 100))
 TECLAS = {"abc": ("qwertyuiop", "asdfghjkl", "zxcvbnm"),
           "123": ("1234567890", "@#$%&*-+=", "!?_.,:/")}
@@ -730,10 +731,10 @@ class App:
         self.seleciona([f"rede{k}" for k, r in enumerate(self.redes[:4]) if r[0] == atual])
 
     def busca_redes(self):
-        sh("wpa_cli", "-i", "wlan0", "scan")
+        sh(WPA, "-i", "wlan0", "scan")
         time.sleep(3)
         redes = {}
-        for linha in sh("wpa_cli", "-i", "wlan0", "scan_results").splitlines()[1:]:
+        for linha in sh(WPA, "-i", "wlan0", "scan_results").splitlines()[1:]:
             c = linha.split("\t")
             if len(c) >= 5 and c[4] and "\\x00" not in c[4]:
                 dbm = int(c[2])
@@ -762,7 +763,7 @@ class App:
 
     def conecta_wifi(self, ssid, senha):
         def wpa(*a):
-            return sh("wpa_cli", "-i", "wlan0", *a).strip()
+            return sh(WPA, "-i", "wlan0", *a).strip()
         i = wpa("add_network")
         if not i.isdigit():
             return "sem acesso ao Wi-Fi"
@@ -775,7 +776,7 @@ class App:
         wpa("select_network", i)
         for _ in range(20):
             time.sleep(1)
-            if f"ssid={ssid}" in sh("wpa_cli", "-i", "wlan0", "status"):
+            if f"ssid={ssid}" in sh(WPA, "-i", "wlan0", "status"):
                 # remove as outras redes salvas e grava a configuração
                 for linha in wpa("list_networks").splitlines()[1:]:
                     nid = linha.split("\t")[0]
@@ -817,6 +818,11 @@ class App:
     # ---------------- toque
 
     def msg_tela(self, msg):
+        if len(msg) == 5 and msg[0] == 0x71 and self.toque_ini:
+            y = int.from_bytes(msg[1:5], "little")      # resposta do "get tch1" durante o toque
+            if y:
+                self.toque_y = y
+            return
         if len(msg) == 6 and msg[0] == 0x67:
             x, y, ev = msg[1] << 8 | msg[2], msg[3] << 8 | msg[4], msg[5]
             self.toque(x, y, ev)
@@ -849,6 +855,8 @@ class App:
             return
         if ev:
             self.toque_ini = (x, y)
+            self.toque_y = y
+            self.loop.create_task(self.acompanha_toque())
             n = self.acha_botao(x, y)
             if n:
                 self.apertado = n
@@ -856,8 +864,9 @@ class App:
                 self.desenha()
             return
         n, self.apertado = self.apertado, None
-        if self.toque_ini and self.pagina in ("arquivos", "macros"):
-            dy = y - self.toque_ini[1]
+        ini, self.toque_ini = self.toque_ini, None
+        if ini and self.pagina in ("arquivos", "macros"):
+            dy = self.toque_y - ini[1]
             if abs(dy) > 40:                    # deslizar
                 if n:
                     self.pinta_botao(n, "press" if n in self.sel else "normal")
@@ -875,6 +884,15 @@ class App:
         except Exception:
             log.exception("ação %s", n)
         self.desenha()
+
+    async def acompanha_toque(self):
+        """A tela só manda a coordenada do aperto; para saber se o dedo deslizou,
+        pergunta a posição atual (tch1) enquanto o dedo está na tela."""
+        if self.pagina not in ("arquivos", "macros"):
+            return
+        while self.toque_ini:
+            self.tela.cmd("get tch1")
+            await asyncio.sleep(0.06)
 
     def acao(self, n):
         pg = self.pagina
@@ -1113,7 +1131,7 @@ class App:
         self.loop.run_in_executor(None, tarefa)
 
     def ssid(self):
-        m = re.search(r"^ssid=(.*)$", sh("wpa_cli", "-i", "wlan0", "status"), re.M)
+        m = re.search(r"^ssid=(.*)$", sh(WPA, "-i", "wlan0", "status"), re.M)
         return m.group(1) if m else None
 
     def a_sistema(self, n):
@@ -1163,7 +1181,8 @@ class App:
                 self.apagada = True
                 self.tela.cmd("dim=8")
             # vigia: a tela responde ao "get dim"; se não responder, reabre (reinício, cabo)
-            self.tela.cmd("get dim")
+            if not self.toque_ini:          # durante o toque as respostas 0x71 são do tch1
+                self.tela.cmd("get dim")
             if time.time() - self.tela.ultima_resposta > 12:
                 log.warning("tela sem resposta; reabrindo")
                 await self.loop.run_in_executor(None, self.tela.abre)
