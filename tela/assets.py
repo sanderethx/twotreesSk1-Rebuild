@@ -263,10 +263,10 @@ def confirmar(p):
 
 def menu(p):
     p.topo("Menu", "Pronta  ·  192.168.1.100")
-    tiles = (("filamento", "spool", "Filamento", "Carregar / descarregar"),
+    tiles = (("filamento", "spool", "Filamento", "Carregar / Descarregar"),
              ("calibracao", "level", "Calibração", "Z-tilt, malha, z-offset"),
              ("ventoinhas", "fan", "Ventoinhas", "Peça, lateral, filtro"),
-             ("luz", "light", "Luz", "Ligar / desligar"),
+             ("luz", "light", "Luz", "Ligar / Desligar"),
              ("rede", "wifi", "Rede", "Wi-Fi e IP"),
              ("macros", "bolt", "Macros", "Comandos prontos"),
              ("motores", "motor_off", "Motores", "Desligar motores"),
