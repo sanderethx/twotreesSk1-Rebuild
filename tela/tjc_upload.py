@@ -9,6 +9,15 @@ Protocolo de atualização TJC/Nextion:
 
 Uso (programa da tela parado, ex.: curl -X POST localhost:7125/machine/services/stop?service=mksclient):
   python3 tjc_upload.py arquivo.tft [--port /dev/ttyS1] [--baud 115200] [--speed 115200]
+
+Lições (2026-10-20, SK1):
+  - --speed 921600 travou o RK3328 inteiro aos 13% (buzzer ligado = Klipper sem host).
+    Usar 115200 (~9,4 KB/s): o LKS.tft de 10 MB leva ~18 min.
+  - Nunca interromper: a tela fica presa esperando o resto do arquivo e só volta
+    desligando a impressora. Depois disso ela mostra "Data ERROR!", responde ao
+    connect a 9600 baud e aceita uma gravação nova normalmente.
+  - Rodar desacoplado da sessão SSH (nohup setsid ... > log) e dar sync antes:
+    o rootfs usa commit=120 e um desligamento na chave perde os últimos 2 min.
 """
 import argparse
 import os
