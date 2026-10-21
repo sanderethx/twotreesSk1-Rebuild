@@ -445,7 +445,8 @@
      "x": 8,
      "y": 30,
      "w": 116,
-     "h": 116
+     "h": 116,
+     "comp": "ep0"
     }
    ],
    "sinais": []
@@ -623,28 +624,32 @@
      "x": 13,
      "y": 34,
      "w": 46,
-     "h": 46
+     "h": 46,
+     "comp": "ep2"
     },
     {
      "n": "mini1",
      "x": 13,
      "y": 94,
      "w": 46,
-     "h": 46
+     "h": 46,
+     "comp": "ep3"
     },
     {
      "n": "mini2",
      "x": 13,
      "y": 154,
      "w": 46,
-     "h": 46
+     "h": 46,
+     "comp": "ep4"
     },
     {
      "n": "mini3",
      "x": 13,
      "y": 214,
      "w": 46,
-     "h": 46
+     "h": 46,
+     "comp": "ep5"
     }
    ],
    "sinais": []
@@ -747,7 +752,8 @@
      "x": 8,
      "y": 30,
      "w": 176,
-     "h": 176
+     "h": 176,
+     "comp": "ep1"
     }
    ],
    "sinais": []
@@ -3200,6 +3206,137 @@
     }
    ],
    "botoes": [],
+   "barras": [],
+   "miniaturas": [],
+   "sinais": []
+  },
+  "zoffset": {
+   "fundo": 38,
+   "press": 39,
+   "textos": [
+    {
+     "n": "info",
+     "x": 250,
+     "y": 6,
+     "w": 222,
+     "h": 16,
+     "f": 0,
+     "cor": 36020,
+     "al": "dir",
+     "ex": "Bico sobre o centro da mesa",
+     "botao": null
+    },
+    {
+     "n": "z",
+     "x": 18,
+     "y": 160,
+     "w": 212,
+     "h": 40,
+     "f": 3,
+     "cor": 61277,
+     "al": "centro",
+     "ex": "1,094",
+     "botao": null
+    },
+    {
+     "n": "zsalvo",
+     "x": 18,
+     "y": 206,
+     "w": 212,
+     "h": 16,
+     "f": 0,
+     "cor": 36020,
+     "al": "centro",
+     "ex": "salvo: 1,094 mm",
+     "botao": null
+    },
+    {
+     "n": "msg",
+     "x": 18,
+     "y": 236,
+     "w": 212,
+     "h": 16,
+     "f": 0,
+     "cor": 36020,
+     "al": "centro",
+     "ex": "Aguardando o probe…",
+     "botao": null
+    }
+   ],
+   "botoes": [
+    {
+     "n": "voltar",
+     "x": 2,
+     "y": 2,
+     "w": 160,
+     "h": 25,
+     "sel": false
+    },
+    {
+     "n": "z_subir",
+     "x": 248,
+     "y": 30,
+     "w": 225,
+     "h": 57,
+     "sel": false
+    },
+    {
+     "n": "z_baixar",
+     "x": 248,
+     "y": 92,
+     "w": 225,
+     "h": 57,
+     "sel": false
+    },
+    {
+     "n": "passo0",
+     "x": 248,
+     "y": 172,
+     "w": 53,
+     "h": 31,
+     "sel": false
+    },
+    {
+     "n": "passo1",
+     "x": 305,
+     "y": 172,
+     "w": 53,
+     "h": 31,
+     "sel": true
+    },
+    {
+     "n": "passo2",
+     "x": 363,
+     "y": 172,
+     "w": 53,
+     "h": 31,
+     "sel": false
+    },
+    {
+     "n": "passo3",
+     "x": 420,
+     "y": 172,
+     "w": 53,
+     "h": 31,
+     "sel": false
+    },
+    {
+     "n": "cancelar",
+     "x": 248,
+     "y": 212,
+     "w": 109,
+     "h": 53,
+     "sel": false
+    },
+    {
+     "n": "aceitar",
+     "x": 364,
+     "y": 212,
+     "w": 109,
+     "h": 53,
+     "sel": false
+    }
+   ],
    "barras": [],
    "miniaturas": [],
    "sinais": []

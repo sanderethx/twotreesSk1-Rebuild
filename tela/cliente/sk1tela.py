@@ -16,6 +16,7 @@ import math
 import os
 import queue
 import re
+import struct
 import subprocess
 import threading
 import time
@@ -24,6 +25,9 @@ import serial
 
 VERSAO = "sk1-tela 1.0"
 END = b"\xff\xff\xff"
+TW_CAB = bytes.fromhex("3aa1bb447ffffe")      # cabeçalho dos pacotes do twfile
+GCODES = os.path.expanduser("~/printer_data/gcodes")
+FUNDO_MINI = {"ep0": (14, 16, 20), "ep1": (14, 16, 20)}   # cor em volta da miniatura; as demais: (26, 29, 35)
 log = logging.getLogger("sk1tela")
 AQUI = os.path.dirname(os.path.abspath(__file__))
 
@@ -52,7 +56,7 @@ OBJETOS = {o: None for o in (
     "webhooks", "print_stats", "virtual_sdcard", "display_status", "pause_resume", "idle_timeout",
     "extruder", "heater_bed", "fan", "fan_generic Side_fan", "fan_generic Filter_fan", "output_pin caselight",
     "gcode_move", "toolhead", "motion_report", "filament_switch_sensor fila", "z_tilt", "bed_mesh",
-    "configfile", "temperature_sensor mcu_placa_mae", "temperature_sensor mcu_toolhead",
+    "configfile", "manual_probe", "temperature_sensor mcu_placa_mae", "temperature_sensor mcu_toolhead",
     "temperature_host host_mks_pi")}
 
 
@@ -64,6 +68,22 @@ def traduz(msg):
     for en, pt in TRADUCOES:
         msg = msg.replace(en, pt)
     return msg
+
+
+def gera_jpg(caminho, lado, fundo):
+    """Miniatura do fatiador -> JPG baseline (o único JPG que a TJC mostra) do tamanho do slot."""
+    import io
+    from PIL import Image, ImageDraw
+    k = 3                                          # desenha em 3x e reduz (cantos suaves)
+    tela = Image.new("RGB", (lado * k, lado * k), fundo)
+    ImageDraw.Draw(tela).rounded_rectangle([0, 0, lado * k - 1, lado * k - 1], 8 * k, fill=(20, 22, 27))
+    im = Image.open(caminho).convert("RGBA")
+    m = max(3, lado // 16) * k
+    im.thumbnail((lado * k - 2 * m, lado * k - 2 * m), Image.LANCZOS)
+    tela.paste(im, ((lado * k - im.width) // 2, (lado * k - im.height) // 2), im)
+    out = io.BytesIO()
+    tela.resize((lado, lado), Image.LANCZOS).save(out, "JPEG", quality=88, progressive=False)
+    return out.getvalue()
 
 
 def duracao(s):
@@ -88,6 +108,7 @@ class Tela:
         self.port, self.loop, self.on_msg = port, loop, on_msg
         self.fila = queue.Queue()
         self.s = None
+        self.tw = None
         self.ultima_resposta = time.time()
         threading.Thread(target=self._escritor, daemon=True).start()
 
@@ -108,23 +129,83 @@ class Tela:
     def cmd(self, c):
         self.fila.put(c.encode("utf-8") + END)
 
+    def arquivo(self, caminho, dados, depois=()):
+        """Envia um arquivo para a tela (twfile) na ordem da fila; 'depois' só vai se der certo."""
+        self.fila.put(lambda: self._transfere(caminho, dados, depois))
+
     def _escritor(self):
         while True:
             dado = self.fila.get()
             try:
-                if self.s:
+                if callable(dado):
+                    dado()
+                elif self.s:
                     self.s.write(dado)
             except serial.SerialException as e:
                 log.warning("serial: %s", e)
                 time.sleep(1)
 
+    def _espera(self, q, cond, timeout):
+        buf, fim = b"", time.time() + timeout
+        while time.time() < fim and not cond(buf):
+            try:
+                buf += q.get(timeout=max(0.01, fim - time.time()))
+            except queue.Empty:
+                break
+        return buf
+
+    def _transfere(self, caminho, dados, depois):
+        """Protocolo twfile da TJC: 0xFE pronto, pacotes de até 4096 bytes com cabeçalho
+        de 12 bytes (ID e tamanho little-endian), 0x05 por pacote, 0xFD no fim."""
+        s = self.s
+        if not s:
+            return
+        q = queue.Queue()
+        self.tw = q                          # o leitor passa os bytes crus para cá
+        ok = False
+        try:
+            s.write(f'twfile "{caminho}",{len(dados)}'.encode() + END)
+            r = self._espera(q, lambda b: b"\xfe" + END in b or b"\x06" + END in b, 1.0)
+            if b"\xfe" + END not in r:
+                log.warning("twfile %s: tela recusou (%s)", caminho, r.hex(" "))
+                return
+            pid, i = 0, 0
+            while i < len(dados):
+                bloco = dados[i:i + 4096]
+                for _ in range(3):
+                    s.write(TW_CAB + struct.pack("<BHH", 0, pid, len(bloco)) + bloco)
+                    r = self._espera(q, lambda b: len(b) > 0, 0.6)
+                    if r[:1] in (b"\x05", b"\xfd"):
+                        break
+                    time.sleep(0.03)        # pausa >20 ms antes de reenviar o pacote
+                else:
+                    time.sleep(0.03)
+                    s.write(TW_CAB + bytes.fromhex("00ffff0000"))   # aborta a transferência
+                    log.warning("twfile %s: sem confirmação no pacote %d", caminho, pid)
+                    return
+                pid, i = pid + 1, i + len(bloco)
+            if r[:1] != b"\xfd":
+                self._espera(q, lambda b: b"\xfd" in b, 1.0)
+            ok = True
+        finally:
+            time.sleep(0.05)
+            self.tw = None
+        if ok:
+            for c in depois:
+                s.write(c.encode("utf-8") + END)
+
     def _leitor(self, s):
         buf = b""
         while s is self.s:
             try:
-                buf += s.read(64)
+                dado = s.read(64)
             except serial.SerialException:
                 return
+            if self.tw is not None:
+                if dado:
+                    self.tw.put(dado)
+                continue
+            buf += dado
             while END in buf:
                 msg, buf = buf.split(END, 1)
                 if msg:
@@ -191,6 +272,8 @@ class App:
         self.cache, self.sel, self.apertado = {}, set(), None
         self.toque_ini = None
         self.passo_z, self.passo_mov, self.material = 0.025, 10, 1
+        self.passo_cal = 0.05
+        self.ep_vis, self.ep_quer, self.jpg_cache = set(), {}, {}
         self.arquivos, self.meta, self.off_arq = [], {}, 0
         self.macros, self.off_mac = [], 0
         self.off_rede = 0
@@ -215,6 +298,9 @@ class App:
         if empilha and self.pagina and self.pagina != nome and not self.pagina.startswith("alerta") \
                 and self.pagina != "splash":
             self.pilha.append(self.pagina)
+        for comp in self.ep_vis:            # miniaturas (componentes da page0) somem antes do fundo novo
+            self.tela.cmd(f"vis {comp},0")
+        self.ep_vis, self.ep_quer = set(), {}
         self.pagina, self.cache, self.apertado = nome, {}, None
         p = self.pg()
         self.tela.cmd(f"pic 0,0,{p['fundo']}")
@@ -254,6 +340,52 @@ class App:
         for g in p["sinais"]:                # e as barrinhas de sinal também
             if b["x"] <= g["x"] < b["x"] + b["w"] and b["y"] <= g["y"] < b["y"] + b["h"]:
                 self.cache.pop(("s", g["n"]), None)
+        for m in self.minis_em(b):           # e a miniatura por cima do botão
+            if m["comp"] in self.ep_vis:
+                self.tela.cmd(f"ref {m['comp']}")
+
+    def minis_em(self, b):
+        return [m for m in self.pg()["miniaturas"]
+                if b["x"] <= m["x"] < b["x"] + b["w"] and b["y"] <= m["y"] < b["y"] + b["h"]]
+
+    def mini(self, slot, arquivo):
+        """Mostra a miniatura do G-code no componente de imagem externa (ep0..ep5) do slot."""
+        m = next((m for m in self.pg()["miniaturas"] if m["n"] == slot), None)
+        if not m or self.ep_quer.get(m["comp"], "") == arquivo:
+            return
+        comp = m["comp"]
+        self.ep_quer[comp] = arquivo
+        if comp in self.ep_vis:              # tira a anterior e devolve o fundo do slot
+            self.ep_vis.discard(comp)
+            self.tela.cmd(f"vis {comp},0")
+            self.tela.cmd(f"xpic {m['x']},{m['y']},{m['w']},{m['h']},{m['x']},{m['y']},{self.pg()['fundo']}")
+        if arquivo:
+            self.loop.create_task(self._carrega_mini(comp, m, arquivo, self.pagina))
+
+    async def _carrega_mini(self, comp, m, arquivo, pagina):
+        if not self.meta.get(arquivo):
+            await self.carrega_meta(arquivo)
+        thumbs = [t for t in (self.meta.get(arquivo) or {}).get("thumbnails") or [] if t.get("relative_path")]
+        if not thumbs:
+            return
+        t = max(thumbs, key=lambda t: t.get("width", 0))
+        caminho = os.path.join(GCODES, os.path.dirname(arquivo), t["relative_path"])
+        chave = (caminho, m["w"], comp in FUNDO_MINI)
+        dados = self.jpg_cache.get(chave)
+        if dados is None:
+            try:
+                dados = await self.loop.run_in_executor(None, gera_jpg, caminho, m["w"],
+                                                        FUNDO_MINI.get(comp, (26, 29, 35)))
+            except Exception as e:
+                log.info("miniatura %s: %s", arquivo, e)
+                return
+            self.jpg_cache[chave] = dados
+        if self.pagina != pagina or self.ep_quer.get(comp) != arquivo:
+            return                           # o usuário já saiu da página ou rolou a lista
+        ram = f"ram/{comp}.jpg"
+        self.tela.cmd(f'delfile "{ram}"')
+        self.tela.arquivo(ram, dados, (f'{comp}.path="{ram}"', f"vis {comp},1", f"ref {comp}"))
+        self.ep_vis.add(comp)
 
     def sprite_de(self, n, estado):
         if self.pagina == "imprimindo" and n == "pausar" and self.pausado():
@@ -320,6 +452,11 @@ class App:
         chave = ("x", n)
         if b and not self.cache.get(chave):
             self.cache[chave] = True
+            for m in self.minis_em(b):
+                self.ep_quer[m["comp"]] = None
+                if m["comp"] in self.ep_vis:
+                    self.ep_vis.discard(m["comp"])
+                    self.tela.cmd(f"vis {m['comp']},0")
             self.tela.cmd(f"fill {b['x']},{b['y']},{b['w']},{b['h']},{self.cores['fundo']}")
             for t in self.pg()["textos"]:
                 if t["botao"] == n:
@@ -392,6 +529,13 @@ class App:
         if wh == "ready" and self.pagina == "alerta_erro":
             self.pilha = []
             self.mostra(self.home(), empilha=False)
+            return
+        ativo = self.o("manual_probe").get("is_active")
+        if ativo and self.pagina != "zoffset":
+            self.mostra("zoffset")
+            return
+        if not ativo and self.pagina == "zoffset":
+            self.volta()
             return
         if self.pagina == "inicio" and self.imprimindo():
             self.mostra("imprimindo", empilha=False)
@@ -524,6 +668,7 @@ class App:
         md = self.meta.get(nome, {})
         prog = self.o("display_status").get("progress") or vs.get("progress", 0)
         self.texto("arquivo", nome)
+        self.mini("mini", nome or None)
         self.texto("pct", f"{prog * 100:.0f}%")
         self.barra("progresso", prog)
         dur = ps.get("print_duration", 0)
@@ -581,6 +726,7 @@ class App:
                 self.loop.create_task(self.carrega_meta(nome))
             md = self.meta[nome]
             self.texto(f"nome{k}", re.sub(r"\.gcode$", "", os.path.basename(nome)))
+            self.mini(f"mini{k}", nome)
             det = []
             if md.get("estimated_time"):
                 det.append(duracao(md["estimated_time"]))
@@ -594,6 +740,7 @@ class App:
 
     def p_confirmar(self):
         nome = self.arquivo_escolhido
+        self.mini("mini", nome)
         md = self.meta.get(nome, {})
         self.texto("nome", re.sub(r"\.gcode$", "", os.path.basename(nome)))
         self.texto("tempo", duracao(md["estimated_time"]) if md.get("estimated_time") else "—")
@@ -950,6 +1097,8 @@ class App:
 
     def acao(self, n):
         pg = self.pagina
+        if pg == "zoffset":
+            return self.a_zoffset(n)
         if n in ("voltar", "voltar2"):
             return self.volta()
         if pg == "inicio":
@@ -1120,10 +1269,36 @@ class App:
                 "pid_bico": "PID_CALIBRATE HEATER=extruder TARGET=200\nSAVE_CONFIG",
                 "pid_mesa": "PID_CALIBRATE HEATER=heater_bed TARGET=60\nSAVE_CONFIG"}
         if n == "zoffset":
-            self.aviso = ("use o Mainsail: PROBE_CALIBRATE", time.time() + 5)
+            if self.confirma(n):
+                self.gcode("G28\nPROBE_CALIBRATE")     # a página do assistente abre sozinha
+                self.aviso = ("fazendo home e medindo…", time.time() + 30)
         elif n in cmds and self.confirma(n):
             self.gcode(cmds[n])
             self.aviso = ("executando…", time.time() + 5)
+
+    PASSOS_CAL = (0.01, 0.05, 0.1, 1)
+
+    def p_zoffset(self):
+        """Assistente do PROBE_CALIBRATE: o Klipper deixa o bico parado esperando TESTZ/ACCEPT."""
+        mp = self.o("manual_probe")
+        self.texto("info", *self.info("Bico sobre o centro da mesa"))
+        z = mp.get("z_position")
+        self.texto("z", num(z, 3) if z is not None else "—")
+        salvo = self.o("configfile").get("settings", {}).get("probe", {}).get("z_offset")
+        self.texto("zsalvo", f"salvo: {num(salvo, 3)} mm" if salvo is not None else "")
+        self.texto("msg", "Ajuste até o papel raspar levemente")
+        self.seleciona([f"passo{self.PASSOS_CAL.index(self.passo_cal)}"])
+
+    def a_zoffset(self, n):
+        if n in ("voltar", "cancelar"):
+            self.gcode("ABORT")                # a página fecha sozinha quando o probe termina
+        elif n in ("z_subir", "z_baixar"):
+            d = self.passo_cal if n == "z_subir" else -self.passo_cal
+            self.gcode(f"TESTZ Z={d:+g}")
+        elif n.startswith("passo"):
+            self.passo_cal = self.PASSOS_CAL[int(n[-1])]
+        elif n == "aceitar" and self.confirma("aceitar_z"):
+            self.gcode("ACCEPT\nSAVE_CONFIG")   # SAVE_CONFIG grava o z_offset e reinicia o Klipper
 
     def a_rede(self, n):
         if n == "buscar":
