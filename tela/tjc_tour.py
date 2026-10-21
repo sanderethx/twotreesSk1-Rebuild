@@ -47,9 +47,14 @@ def desenha(s, lay, nome):
             cor = lay["cores"]["ciano"] if k < 3 else lay["cores"]["linha"]
             cmd(s, f"fill {g['x'] + k * 5},{g['y'] + 14 - h},3,{h},{cor}")
     al = {"esq": 0, "centro": 1, "dir": 2}
+    sel = {b["n"] for b in pg["botoes"] if b["sel"]}
     for t in pg["textos"]:
+        if not t["ex"]:
+            continue
+        # xstr com sta=0 recorta o fundo da imagem indicada no lugar da cor de fundo
+        img = pg["press"] if t["botao"] in sel else pg["fundo"]
         txt = t["ex"].replace("\\", "\\\\").replace('"', '\\"')
-        cmd(s, f'xstr {t["x"]},{t["y"]},{t["w"]},{t["h"]},{t["f"]},{t["cor"]},0,{al[t["al"]]},1,0,"{txt}"')
+        cmd(s, f'xstr {t["x"]},{t["y"]},{t["w"]},{t["h"]},{t["f"]},{t["cor"]},{img},{al[t["al"]]},1,0,"{txt}"')
 
 
 def main():

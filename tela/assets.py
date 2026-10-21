@@ -616,6 +616,13 @@ def main():
         previas.append(Image.open(pv.save(os.path.join(OUT, "previa", f"{nome}.png"))))
         avisos += checa(nome, fundo.textos)
 
+        # texto sobre um botão: quando o botão está pressionado ou selecionado, o
+        # fundo do texto tem de ser recortado da imagem "press"
+        for t in fundo.textos:
+            cx, cy = t["x"] + t["w"] / 2, t["y"] + t["h"] / 2
+            t["botao"] = next((b["n"] for b in fundo.botoes if b["x"] <= cx < b["x"] + b["w"]
+                               and b["y"] <= cy < b["y"] + b["h"]), None)
+
         def cor(lst):
             return [dict(d, cor=rgb565(d["cor"]), **({"fundo": rgb565(d["fundo"])} if "fundo" in d else {}))
                     for d in lst]
