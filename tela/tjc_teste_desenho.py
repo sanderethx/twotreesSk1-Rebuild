@@ -27,9 +27,9 @@ def xstr(s, x, y, w, h, font, cor, xcen, txt):
 def desenha(s):
     cmd(s, "page 0")
     time.sleep(0.1)
-    xstr(s, 46, 5, 102, 16, 0, OK, 1, "● Pronta")
-    xstr(s, 334, 5, 96, 16, 0, APAGADO, 0, "192.168.1.50")
-    xstr(s, 432, 5, 40, 16, 0, TEXTO, 2, time.strftime("%H:%M"))
+    xstr(s, 111, 6, 112, 16, 0, OK, 1, "● Pronta")
+    xstr(s, 344, 6, 80, 16, 0, APAGADO, 0, "192.168.1.50")
+    xstr(s, 432, 6, 40, 16, 0, TEXTO, 2, time.strftime("%H:%M"))
     for x, cur, alvo in ((8, "215°", "alvo 215°"), (244, "60°", "alvo 60°")):
         xstr(s, x + 14, 64, 150, 56, 1, TEXTO, 0, cur)
         xstr(s, x + 114, 98, 100, 16, 0, APAGADO, 2, alvo)

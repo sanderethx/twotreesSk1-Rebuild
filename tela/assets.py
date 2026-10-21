@@ -54,11 +54,27 @@ BOTOES_INICIO = (("b0", "play", "Imprimir", "Arquivos"), ("b1", "move", "Mover",
                  ("b2", "thermo", "Temperatura", "Temperaturas"), ("b3", "menu", "Menu", "Menu"))
 
 
+# Barra de status: tudo centrado na linha y = BARRA_Y (faixa escura de 0 a 28).
+NOME = "SanderEthx SK1"
+BARRA_Y = 14
+PILULA = dict(x=0, y=BARRA_Y - 10, w=112, h=20)        # x calculado depois do nome
+REDE = dict(x=318, w=110)
+
+
+def barra(p):
+    f = e.font("b", 12)
+    p.text(10, BARRA_Y, NOME, f, anchor="lm")
+    PILULA["x"] = round(10 + f.getlength(NOME) / e.S + 8)
+    p.box(PILULA["x"], PILULA["y"], PILULA["w"], PILULA["h"], fill=PANEL2, r=PILULA["h"] / 2)
+    # segunda pílula: sinal do Wi-Fi + IP (t1 por cima)
+    p.box(REDE["x"], PILULA["y"], REDE["w"], PILULA["h"], fill=PANEL2, r=PILULA["h"] / 2)
+    # ic_wifi ocupa de cy-0,2t a cy+0,36t: centro visual em cy+0,08t
+    p.ic_wifi(REDE["x"] + 15, BARRA_Y - .08 * 16, 16, MUTED)
+
+
 def inicio(press):
     p = Page(A)
-    p.text(10, 7, "SK1", e.font("b", 12))
-    p.box(42, 4, 110, 19, fill=PANEL2, r=9.5)          # pílula do status (t0 por cima)
-    p.ic_wifi(322, 9, 14, MUTED)
+    barra(p)
     for x, icon, label in ((8, "nozzle", "Bico"), (244, "bed", "Mesa")):
         p.box(x, 30, 228, 118)
         getattr(p, "ic_" + icon)(x + 22, 52, 20, HOT)
@@ -72,11 +88,13 @@ def inicio(press):
 
 
 def comps_inicio():
-    c = [dict(n="t0", tipo="Text", x=46, y=5, w=102, h=16, f=0, cor=OK, al="centro", ex="● Pronta",
+    barra(Page(A))                                         # calcula PILULA["x"]
+    ty = BARRA_Y - 8
+    c = [dict(n="t0", tipo="Text", x=PILULA["x"], y=ty, w=PILULA["w"], h=16, f=0, cor=OK, al="centro", ex="● Pronta",
               obs="status; a cor muda (pronta/imprimindo/pausada/erro)"),
-         dict(n="t1", tipo="Text", x=334, y=5, w=96, h=16, f=0, cor=MUTED, al="esq", ex="192.168.1.100",
+         dict(n="t1", tipo="Text", x=REDE["x"] + 26, y=ty, w=REDE["w"] - 30, h=16, f=0, cor=MUTED, al="esq", ex="192.168.1.100",
               obs="IP (ou 'sem rede')"),
-         dict(n="t2", tipo="Text", x=432, y=5, w=40, h=16, f=0, cor=TEXT, al="dir", ex="14:32", obs="hora")]
+         dict(n="t2", tipo="Text", x=432, y=ty, w=40, h=16, f=0, cor=TEXT, al="dir", ex="14:32", obs="hora")]
     for i, (x, cur, tgt, cor) in enumerate(((8, "215°", "alvo 215°", HOT), (244, "60°", "alvo 60°", HOT))):
         c += [dict(n=f"t{3 + 2 * i}", tipo="Text", x=x + 14, y=64, w=150, h=56, f=1, cor=TEXT, al="esq",
                    ex=cur, obs=("bico" if i == 0 else "mesa") + ": temperatura atual"),
