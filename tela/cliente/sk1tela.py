@@ -802,7 +802,7 @@ class App:
                         wpa("remove_network", nid)
                 wpa("save_config")
                 for _ in range(20):             # espera o DHCP entregar o IP
-                    if re.search(r"inet d", sh("ip", "-4", "addr", "show", "wlan0")):
+                    if re.search(r"inet \d", sh("ip", "-4", "addr", "show", "wlan0")):
                         return None
                     time.sleep(1)
                 return "conectada, mas a rede não entregou IP (DHCP)"
