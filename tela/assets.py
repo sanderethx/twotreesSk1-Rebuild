@@ -568,12 +568,70 @@ def splash(p):
         r = 30 + k * 9
         p.d.ellipse([(cx - r * 1.6) * e.S, (cy - r) * e.S, (cx + r * 1.6) * e.S, (cy + r) * e.S],
                     fill=mix(BG, A, .10 * (1 - k / 24) ** 1.5))
-    icone_splash(p, cx - 6, 50, 28)
-    p.label(cx, 114, "Sander Ethx", "b", 26, anchor="mm")
-    p.label(cx, 145, "SK1", "b", 30, fill=A, anchor="mm")
-    p.label(cx, 174, "Klipper  ·  Moonraker  ·  Mainsail", "m", 10, fill=MUTED, anchor="mm")
+    impressora_corexy(p, cx, 66, 46)
+    f = e.font("b", 34)
+    w1, w2 = f.getlength("TT-") / e.S, f.getlength("SK1") / e.S
+    x0 = cx - (w1 + w2) / 2
+    p.text(x0, 146, "TT-", f, anchor="lm")
+    p.text(x0 + w1, 146, "SK1", f, fill=A, anchor="lm")
+    p.label(cx, 176, "Klipper  ·  Moonraker  ·  Mainsail", "m", 10, fill=MUTED, anchor="mm")
     # a barra de carregamento é desenhada (animada) pelo cliente: não vai na imagem
     p.t("msg", 40, 216, 400, 16, 0, MUTED, "centro", "Iniciando…")
+    p.label(12, 260, "By Sander Ethx", "s", 10, fill=mix(MUTED, A, .35), anchor="lm")
+
+
+def impressora_corexy(p, cx, cy, s):
+    """Impressora CoreXY isométrica: quadro, correias cruzadas no topo, pórtico com
+    cabeçote, mesa com os 3 fusos do Z e uma peça sendo impressa (camada de cima quente)."""
+    def iso(x, y, z):
+        return cx + (x - y) * .866 * s, cy + (x + y) * .5 * s - z * s
+
+    def seg(a, b, cor, w=1.6):
+        p.line([iso(*a), iso(*b)], cor, w=w)
+
+    def face(pts, cor):
+        p.poly([iso(*q) for q in pts], cor)
+
+    fraco, medio = mix(BG, A, .30), mix(BG, A, .62)
+    # arestas do fundo (atrás de tudo)
+    for a, b in (((0, 0, 0), (1, 0, 0)), ((0, 0, 0), (0, 1, 0)), ((0, 0, 0), (0, 0, 1))):
+        seg(a, b, fraco, 1.3)
+    # fusos do Z (3 motores, como na SK1) e a mesa
+    zm = .30
+    for fx, fy in ((.18, .2), (.82, .2), (.5, .85)):
+        seg((fx, fy, 0), (fx, fy, .98), fraco, 1.2)
+    face([(.06, .06, zm), (.94, .06, zm), (.94, .94, zm), (.06, .94, zm)], mix(BG, A, .16))
+    for a, b in (((.06, .94, zm), (.94, .94, zm)), ((.94, .06, zm), (.94, .94, zm))):
+        seg(a, b, medio, 1.4)
+    # peça sendo impressa: camadas e a de cima ainda quente
+    px, py, l, alt = .40, .46, .20, .22
+    face([(px, py + l, zm), (px + l, py + l, zm), (px + l, py + l, zm + alt), (px, py + l, zm + alt)],
+         mix(BG, A, .45))
+    face([(px + l, py, zm), (px + l, py + l, zm), (px + l, py + l, zm + alt), (px + l, py, zm + alt)],
+         mix(BG, A, .32))
+    for k in range(1, 4):
+        z = zm + alt * k / 4
+        seg((px, py + l, z), (px + l, py + l, z), mix(BG, A, .25), 0.9)
+        seg((px + l, py + l, z), (px + l, py, z), mix(BG, A, .2), 0.9)
+    face([(px, py, zm + alt), (px + l, py, zm + alt), (px + l, py + l, zm + alt), (px, py + l, zm + alt)], HOT)
+    # correias CoreXY: dois laços que se cruzam no topo
+    for a, b in (((0.04, 0.04, 1), (0.96, 0.96, 1)), ((0.96, 0.04, 1), (0.04, 0.96, 1))):
+        seg(a, b, mix(BG, AMARELO, .55), 1.1)
+    # pórtico (eixo X) e o cabeçote com o bico sobre a peça
+    gy = py + l / 2
+    seg((0, gy, 1), (1, gy, 1), TEXT, 2.4)
+    hx, hy = px + l / 2, gy
+    face([(hx - .08, hy - .08, 1.02), (hx + .08, hy - .08, 1.02), (hx + .08, hy + .08, 1.02), (hx - .08, hy + .08, 1.02)], A)
+    face([(hx - .08, hy + .08, 1.02), (hx + .08, hy + .08, 1.02), (hx + .08, hy + .08, .78), (hx - .08, hy + .08, .78)],
+         mix(A, BG, .25))
+    face([(hx + .08, hy - .08, 1.02), (hx + .08, hy + .08, 1.02), (hx + .08, hy + .08, .78), (hx + .08, hy - .08, .78)],
+         mix(A, BG, .45))
+    seg((hx, hy, .78), (hx, hy, zm + alt + .04), HOT, 2)
+    # arestas da frente do quadro (por cima de tudo)
+    for a, b in (((1, 0, 0), (1, 1, 0)), ((0, 1, 0), (1, 1, 0)), ((1, 0, 0), (1, 0, 1)), ((0, 1, 0), (0, 1, 1)),
+                 ((1, 1, 0), (1, 1, 1)), ((0, 0, 1), (1, 0, 1)), ((0, 0, 1), (0, 1, 1)), ((1, 0, 1), (1, 1, 1)),
+                 ((0, 1, 1), (1, 1, 1))):
+        seg(a, b, A, 1.8)
 
 
 def icone_splash(p, cx, cy, r):
