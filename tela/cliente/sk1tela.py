@@ -218,6 +218,8 @@ class App:
         self.pagina, self.cache, self.apertado = nome, {}, None
         p = self.pg()
         self.tela.cmd(f"pic 0,0,{p['fundo']}")
+        if nome == "splash":
+            self.loop.create_task(self.anima_splash())
         self.sel = set()                    # o fundo novo apagou as seleções; desenha() refaz
         self.desenha()
 
@@ -813,6 +815,23 @@ class App:
         wpa("remove_network", i)
         wpa("reconfigure")
         return "não conectou (senha?)"
+
+    async def anima_splash(self):
+        """Barra de carregamento animada (cobre a barra fina e parada da imagem)."""
+        x0, y0, w, h, seg = 140, 198, 200, 6, 60
+        fundo, cor = self.cores["painel2"], self.cores["ciano"]
+        self.tela.cmd(f"fill {x0},{y0},{w},{h},{fundo}")
+        t = 0.0
+        while self.pagina == "splash":
+            x = x0 + round((w - seg) * (1 - math.cos(t)) / 2)
+            # só repinta as sobras do trilho dos dois lados: sem piscar
+            if x > x0:
+                self.tela.cmd(f"fill {x0},{y0},{x - x0},{h},{fundo}")
+            self.tela.cmd(f"fill {x},{y0},{seg},{h},{cor}")
+            if x + seg < x0 + w:
+                self.tela.cmd(f"fill {x + seg},{y0},{x0 + w - x - seg},{h},{fundo}")
+            t += 0.12
+            await asyncio.sleep(0.05)
 
     def p_splash(self):
         if not self.mr.w:
