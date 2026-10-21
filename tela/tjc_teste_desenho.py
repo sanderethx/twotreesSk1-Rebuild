@@ -28,7 +28,7 @@ def desenha(s):
     cmd(s, "page 0")
     time.sleep(0.1)
     xstr(s, 111, 6, 112, 16, 0, OK, 1, "● Pronta")
-    xstr(s, 344, 6, 80, 16, 0, APAGADO, 0, "192.168.1.50")
+    xstr(s, 316, 6, 106, 16, 0, APAGADO, 0, "192.168.1.100")  # pior caso
     xstr(s, 432, 6, 40, 16, 0, TEXTO, 2, time.strftime("%H:%M"))
     for x, cur, alvo in ((8, "215°", "alvo 215°"), (244, "60°", "alvo 60°")):
         xstr(s, x + 14, 64, 150, 56, 1, TEXTO, 0, cur)

@@ -58,7 +58,7 @@ BOTOES_INICIO = (("b0", "play", "Imprimir", "Arquivos"), ("b1", "move", "Mover",
 NOME = "SanderEthx SK1"
 BARRA_Y = 14
 PILULA = dict(x=0, y=BARRA_Y - 10, w=112, h=20)        # x calculado depois do nome
-REDE = dict(x=318, w=110)
+REDE = dict(x=290, w=136)                               # cabe "192.168.1.100" (~95 px)
 
 
 def barra(p):
