@@ -382,7 +382,301 @@ def page_ajustes(a):
     return p
 
 
+def stepper_row(p, x, y, w, label, val, a):
+    """Linha com rótulo, valor e botões − / + (botões à direita)."""
+    p.box(x, y, w, 40)
+    p.text(x + 10, y + 7, label, font("m", 9.5), fill=MUTED)
+    p.text(x + 10, y + 19, val, font("b", 14))
+    for bx, ic in ((x + w - 86, "minus"), (x + w - 44, "plus")):
+        p.box(bx, y + 5, 38, 30, fill=PANEL2, r=8)
+        getattr(p, "ic_" + ic)(bx + 19, y + 20, 14, TEXT)
+
+
+def chips(p, x, y, w, items, sel, a, h=28):
+    cw = (w - (len(items) - 1) * 6) / len(items)
+    for k, s in enumerate(items):
+        cx = x + k * (cw + 6)
+        on = k == sel
+        p.box(cx, y, cw, h, fill=a if on else PANEL2, r=8)
+        p.text(cx + cw / 2, y + h / 2 - 6, s, font("s", 10.5), fill=BG if on else TEXT, anchor="ma")
+
+
+def page_temperaturas(a):
+    p = Page(a)
+    topbar(p, "Temperaturas", "Pronta")
+    for x, icon, label, cur, tgt in ((8, "nozzle", "Bico", "23°", "200°"), (244, "bed", "Mesa", "25°", "60°")):
+        p.box(x, 30, 228, 132)
+        getattr(p, "ic_" + icon)(x + 22, 50, 18, HOT)
+        p.text(x + 40, 43, label, font("m", 12), fill=MUTED)
+        p.text(x + 14, 62, cur, font("b", 34))
+        p.text(x + 214, 72, "atual", font("m", 10), fill=MUTED, anchor="ra")
+        p.box(x + 10, 110, 208, 42, fill=PANEL2, r=8)
+        p.text(x + 20, 115, "alvo", font("m", 9.5), fill=MUTED)
+        p.text(x + 20, 127, tgt, font("b", 15))
+        for bx, ic in ((x + 128, "minus"), (x + 172, "plus")):
+            p.box(bx, 114, 38, 34, fill=PANEL, r=8)
+            getattr(p, "ic_" + ic)(bx + 19, 131, 14, a)
+    p.text(8, 172, "Predefinições", font("m", 10), fill=MUTED)
+    presets = (("PLA", "200° / 60°"), ("PETG", "240° / 80°"), ("ABS", "250° / 100°"), ("Desligar", "0° / 0°"))
+    bw = (W - 16 - 3 * 8) / 4
+    for k, (name, val) in enumerate(presets):
+        x = 8 + k * (bw + 8)
+        off = name == "Desligar"
+        p.box(x, 188, bw, 76, fill=(52, 24, 27) if off else PANEL)
+        p.text(x + bw / 2, 206, name, font("b", 15), fill=DANGER if off else TEXT, anchor="ma")
+        p.text(x + bw / 2, 232, val, font("m", 10), fill=MUTED, anchor="ma")
+    return p
+
+
+def page_mover(a):
+    p = Page(a)
+    topbar(p, "Mover", "X 128,0   Y 128,0   Z 10,00")
+    # direcional XY
+    cx, cy, k = 92, 138, 52
+    p.box(8, 30, 168, 216)
+    for dx, dy, lab in ((0, -1, "Y+"), (0, 1, "Y−"), (-1, 0, "X−"), (1, 0, "X+")):
+        bx, by = cx + dx * k - 24, cy + dy * k - 24
+        p.box(bx, by, 48, 48, fill=PANEL2, r=10)
+        p.text(bx + 24, by + 16, lab, font("b", 13), anchor="ma")
+    p.box(cx - 24, cy - 24, 48, 48, fill=(20, 46, 44), r=24)
+    p.text(cx, cy - 8, "XY", font("s", 10), fill=a, anchor="ma")
+    p.text(cx, cy + 4, "home", font("r", 8), fill=a, anchor="ma")
+    # Z
+    p.box(184, 30, 82, 216)
+    p.box(194, 40, 62, 72, fill=PANEL2, r=10)
+    p.text(225, 62, "Z+", font("b", 15), anchor="ma")
+    p.text(225, 82, "sobe", font("r", 8.5), fill=MUTED, anchor="ma")
+    p.box(194, 164, 62, 72, fill=PANEL2, r=10)
+    p.text(225, 186, "Z−", font("b", 15), anchor="ma")
+    p.text(225, 206, "desce", font("r", 8.5), fill=MUTED, anchor="ma")
+    p.text(225, 130, "10,00", font("b", 12), anchor="ma")
+    # passo e ações
+    p.text(274, 30, "Passo (mm)", font("m", 10), fill=MUTED)
+    chips(p, 274, 46, 198, ("0,1", "1", "10", "50"), 2, a)
+    acts = (("move", "Home tudo"), ("level", "Home Z"), ("power", "Soltar motores"))
+    for i, (ic, lab) in enumerate(acts):
+        y = 86 + i * 54
+        p.box(274, y, 198, 46)
+        getattr(p, "ic_" + ic)(296, y + 23, 18, a)
+        p.text(316, y + 15, lab, font("s", 12))
+    p.text(8, 252, "Velocidade XY 100 mm/s  ·  Z 10 mm/s", font("r", 8.5), fill=MUTED)
+    return p
+
+
+def page_filamento(a):
+    p = Page(a)
+    topbar(p, "Filamento", "Sensor: filamento presente")
+    p.box(8, 30, 464, 66)
+    p.ic_nozzle(30, 63, 22, HOT)
+    p.text(50, 40, "Temperatura do bico", font("m", 10), fill=MUTED)
+    p.text(50, 54, "238° / 240°", font("b", 20))
+    p.bar(50, 82, 160, 5, .97, HOT)
+    chips(p, 230, 46, 232, ("PLA 200°", "PETG 240°", "ABS 250°"), 1, a, h=34)
+    for x, ic, lab, sub in ((8, "spool", "Carregar", "aquece, empurra 15 mm e purga"),
+                            (244, "back", "Descarregar", "aquece, purga e recolhe 70 mm")):
+        p.box(x, 104, 228, 98)
+        getattr(p, "ic_" + ic)(x + 34, 153, 30, a)
+        p.text(x + 66, 136, lab, font("b", 17))
+        p.text(x + 66, 162, sub, font("r", 9), fill=MUTED)
+    p.text(8, 212, "Extrusão manual", font("m", 10), fill=MUTED)
+    chips(p, 8, 228, 300, ("−10 mm", "−1 mm", "+1 mm", "+10 mm"), -1, a, h=36)
+    p.box(316, 228, 156, 36, fill=PANEL2, r=8)
+    p.text(394, 240, "Sensor: ligado", font("s", 10.5), fill=OK, anchor="ma")
+    return p
+
+
+def page_calibracao(a):
+    p = Page(a)
+    topbar(p, "Calibração", "Pronta")
+    tiles = (("level", "Nivelar Z", "3 motores (Z_TILT)", "ok · erro 0,012"),
+             ("menu", "Malha da mesa", "BED_MESH", "6×6 · 0,197 mm"),
+             ("nozzle_z", "Z-offset", "assistente com papel", "1,094 mm"),
+             ("speed", "Input shaper", "acelerômetro", "X 74 Hz · Y 53 Hz"),
+             ("nozzle", "PID do bico", "a 200°", "calibrado"),
+             ("bed", "PID da mesa", "a 60°", "calibrado"))
+    tw, th = (W - 16 - 2 * 8) / 3, 113
+    for k, (ic, lab, sub, st) in enumerate(tiles):
+        x, y = 8 + (k % 3) * (tw + 8), 30 + (k // 3) * (th + 8)
+        p.box(x, y, tw, th)
+        getattr(p, "ic_" + ic)(x + 24, y + 26, 14 if ic == "nozzle_z" else 20, a)
+        p.text(x + 44, y + 15, lab, font("s", 12.5))
+        p.text(x + 44, y + 33, sub, font("r", 9), fill=MUTED)
+        p.box(x + 10, y + 74, tw - 20, 28, fill=PANEL2, r=8)
+        p.text(x + tw / 2, y + 81, st, font("m", 10), fill=OK if "ok" in st or "calibrado" in st else TEXT,
+               anchor="ma")
+    return p
+
+
+def ic_lock(p, cx, cy, t, c):
+    p.box(cx - t * .35, cy - t * .05, t * .7, t * .5, fill=c, r=2)
+    p.arc(cx, cy - t * .08, t * .22, 180, 360, c, w=1.6)
+
+
+def signal(p, x, y, n, c):
+    for k in range(4):
+        h = 4 + k * 3
+        p.box(x + k * 5, y + 14 - h, 3, h, fill=c if k < n else LINE, r=1)
+
+
+def page_rede(a):
+    p = Page(a)
+    topbar(p, "Rede", "IP 192.168.1.100")
+    nets = (("IoT", 4, True, True), ("GUESTS", 3, True, False), ("Vizinho_5G", 2, True, False),
+            ("Rede_aberta", 1, False, False))
+    for k, (name, sig, sec, cur) in enumerate(nets):
+        y = 30 + k * 50
+        p.box(8, y, 380, 44, fill=PANEL2 if cur else PANEL, outline=a if cur else None)
+        signal(p, 20, y + 13, sig, a)
+        p.text(50, y + 8, name, font("s", 12.5))
+        p.text(50, y + 26, "conectada" if cur else ("protegida" if sec else "aberta"), font("r", 9),
+               fill=OK if cur else MUTED)
+        if sec:
+            ic_lock(p, 368, y + 22, 16, MUTED)
+    p.box(396, 30, 76, 94)
+    p.ic_level(434, 62, 22, a)
+    p.text(434, 92, "Buscar", font("s", 11), anchor="ma")
+    p.box(396, 130, 76, 94)
+    p.ic_wifi(434, 160, 22, a)
+    p.text(434, 192, "Outra", font("s", 11), anchor="ma")
+    p.text(8, 236, "Cabo de rede: desconectado", font("r", 9), fill=MUTED)
+    p.text(8, 250, "Ao conectar, a rede fica salva e é usada depois de reiniciar.", font("r", 9), fill=MUTED)
+    return p
+
+
+def page_teclado(a):
+    p = Page(a)
+    topbar(p, "Senha de \"GUESTS\"")
+    p.box(8, 30, 464, 36, fill=PANEL2, r=8, outline=a)
+    p.text(18, 40, "••••••••••", font("b", 14))
+    p.box(392, 34, 74, 28, fill=a, r=8)
+    p.text(429, 40, "Conectar", font("s", 10.5), fill=BG, anchor="ma")
+    rows = ("qwertyuiop", "asdfghjkl", "zxcvbnm")
+    kw, kh = 42.4, 40
+    for r, keys in enumerate(rows):
+        off = (10 - len(keys)) * kw / 2
+        for c, ch in enumerate(keys):
+            x = 8 + off + c * (kw + 4.2)
+            y = 74 + r * (kh + 6)
+            p.box(x, y, kw, kh, fill=PANEL, r=6)
+            p.text(x + kw / 2, y + 12, ch, font("m", 14), anchor="ma")
+    y = 74 + 3 * (kh + 6)
+    for x, w, lab in ((8, 70, "⇧"), (82, 70, "123"), (156, 214, "espaço"), (374, 98, "apagar")):
+        p.box(x, y, w, kh, fill=PANEL2, r=6)
+        p.text(x + w / 2, y + 13, lab, font("m", 11), anchor="ma")
+    return p
+
+
+def page_sistema(a):
+    p = Page(a)
+    topbar(p, "Sistema", "ligada há 3 h 12 min")
+    info = (("Klipper", "v0.13.0-809"), ("Moonraker", "v0.11.0"), ("Mainsail", "v2.19.0"),
+            ("Tela", "sk1-tela 1.0"), ("Sistema", "Armbian 26.11 · Debian 13"),
+            ("Processadores", "host 44° · placa 32° · cabeçote 28°"))
+    p.box(8, 30, 284, 234)
+    for k, (lab, val) in enumerate(info):
+        y = 40 + k * 37
+        p.text(20, y, lab, font("m", 10), fill=MUTED)
+        p.text(20, y + 14, val, font("s", 11.5))
+    acts = (("level", "Reiniciar Klipper", TEXT, PANEL), ("bolt", "Reiniciar firmware", TEXT, PANEL),
+            ("gear", "Reiniciar impressora", TEXT, PANEL), ("power", "Desligar", DANGER, (52, 24, 27)))
+    for k, (ic, lab, col, fill) in enumerate(acts):
+        y = 30 + k * 60
+        p.box(300, y, 172, 54, fill=fill)
+        getattr(p, "ic_" + ic)(322, y + 27, 18, col if col == DANGER else a)
+        p.text(342, y + 19, lab, font("s", 11), fill=col)
+    return p
+
+
+def page_confirmar(a):
+    p = Page(a)
+    topbar(p, "Imprimir?")
+    p.thumb(8, 30, 176, a)
+    p.text(196, 32, "Suporte_celular_PETG", font("b", 15))
+    details = (("Tempo estimado", "1h 24m"), ("Filamento", "PETG · 4,2 m · 12 g"),
+               ("Altura", "38,4 mm · 210 camadas"), ("Fatiador", "OrcaSlicer · objetos rotulados"))
+    for k, (lab, val) in enumerate(details):
+        y = 60 + k * 34
+        p.text(196, y, lab, font("m", 9.5), fill=MUTED)
+        p.text(196, y + 13, val, font("s", 12))
+    p.box(8, 214, 176, 50, fill=PANEL2)
+    p.text(96, 230, "Voltar", font("s", 13), anchor="ma")
+    p.box(192, 214, 280, 50, fill=a)
+    p.ic_play(300, 239, 18, BG)
+    p.text(318, 230, "Imprimir", font("b", 14), fill=BG)
+    return p
+
+
+def dialog(p, title, body, buttons, color):
+    p.im = Image.blend(p.im, Image.new("RGB", p.im.size, (0, 0, 0)), .55)
+    p.d = ImageDraw.Draw(p.im)
+    p.box(40, 40, 400, 192, fill=PANEL, outline=color)
+    p.box(40, 40, 400, 6, fill=color, r=3)
+    p.text(240, 62, title, font("b", 16), fill=color, anchor="ma")
+    for k, line in enumerate(body):
+        p.text(240, 94 + k * 18, line, font("r", 11), fill=TEXT, anchor="ma")
+    bw = (360 - (len(buttons) - 1) * 10) / len(buttons)
+    for k, (lab, fill, fg) in enumerate(buttons):
+        x = 60 + k * (bw + 10)
+        p.box(x, 172, bw, 44, fill=fill)
+        p.text(x + bw / 2, 186, lab, font("s", 12.5), fill=fg, anchor="ma")
+
+
+def page_alerta_cancelar(a):
+    p = page_imprimindo(a)
+    dialog(p, "Cancelar a impressão?", ("Suporte_celular_PETG · 62% concluído",
+                                        "O cabeçote vai para o fundo e o aquecimento desliga."),
+           (("Continuar imprimindo", PANEL2, TEXT), ("Sim, cancelar", DANGER, TEXT)), DANGER)
+    return p
+
+
+def page_alerta_filamento(a):
+    p = page_imprimindo(a)
+    dialog(p, "Fim de filamento", ("A impressão foi pausada na camada 45.",
+                                   "Troque o filamento e toque em Retomar."),
+           (("Carregar filamento", PANEL2, TEXT), ("Retomar", a, BG)), (255, 170, 60))
+    return p
+
+
+def page_alerta_emergencia(a):
+    p = page_inicio(a)
+    dialog(p, "Parada de emergência", ("O Klipper desligou os motores e o aquecimento.",
+                                       "Motivo: Heater extruder not heating at expected rate"),
+           (("Ver detalhes", PANEL2, TEXT), ("Reiniciar firmware", DANGER, TEXT)), DANGER)
+    return p
+
+
+def sheet(shots, titles, path):
+    scale, pad = 2, 24
+    n = len(shots)
+    im = Image.new("RGB", (n * W * scale + (n + 1) * pad, H * scale + 2 * pad + 30), (40, 42, 48))
+    d = ImageDraw.Draw(im)
+    for k, s in enumerate(shots):
+        x = pad + k * (W * scale + pad)
+        im.paste(s.resize((W * scale, H * scale), Image.LANCZOS), (x, pad + 30))
+        d.text((x, pad - 4), titles[k], font=font("s", 6), fill=TEXT)
+    im.save(path)
+    print(path)
+
+
 def main():
+    os.makedirs(OUT, exist_ok=True)
+    a = ACCENTS["ciano"]
+    groups = (
+        ("prancha-ciano-2", (("temperaturas", "Temperaturas", page_temperaturas),
+                             ("mover", "Mover", page_mover), ("filamento", "Filamento", page_filamento))),
+        ("prancha-ciano-3", (("calibracao", "Calibração", page_calibracao), ("rede", "Rede", page_rede),
+                             ("teclado", "Rede: senha", page_teclado))),
+        ("prancha-ciano-4", (("sistema", "Sistema", page_sistema), ("confirmar", "Confirmar impressão", page_confirmar),
+                             ("alerta-cancelar", "Alerta: cancelar", page_alerta_cancelar))),
+        ("prancha-ciano-5", (("alerta-filamento", "Alerta: fim de filamento", page_alerta_filamento),
+                             ("alerta-emergencia", "Alerta: emergência", page_alerta_emergencia))),
+    )
+    for sname, pages in groups:
+        shots = [Image.open(fn(a).save(os.path.join(OUT, f"ciano-{name}.png"))) for name, _, fn in pages]
+        sheet(shots, [t for _, t, _ in pages], os.path.join(OUT, f"{sname}.png"))
+
+
+def main_v2():
     os.makedirs(OUT, exist_ok=True)
     a = ACCENTS["ciano"]
     shots = [Image.open(page_menu(a).save(os.path.join(OUT, "ciano-menu.png"))),
