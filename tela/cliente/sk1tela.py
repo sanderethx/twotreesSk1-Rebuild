@@ -195,6 +195,7 @@ class App:
         self.macros, self.off_mac = [], 0
         self.off_rede = 0
         self.redes, self.rede_escolhida, self.senha, self.tec_modo, self.tec_shift = [], None, "", "abc", False
+        self.tec_etapa, self.oculta = "senha", False   # "ssid": digitando o nome de uma rede oculta
         self.confirmar_em, self.aviso = {}, None
         self.ultimo_toque, self.apagada = time.time(), False
         self.ja_alertou_filamento = False
@@ -246,6 +247,9 @@ class App:
         for t in p["textos"]:               # textos sobre o botão precisam ser refeitos
             if t["botao"] == n:
                 self.cache.pop(("t", t["n"]), None)
+        for g in p["sinais"]:                # e as barrinhas de sinal também
+            if b["x"] <= g["x"] < b["x"] + b["w"] and b["y"] <= g["y"] < b["y"] + b["h"]:
+                self.cache.pop(("s", g["n"]), None)
 
     def sprite_de(self, n, estado):
         if self.pagina == "imprimindo" and n == "pausar" and self.pausado():
@@ -326,8 +330,9 @@ class App:
         if not g or self.cache.get(("s", n)) == nivel:
             return
         self.cache[("s", n)] = nivel
-        fundo = self.cores["painel2"] if f"rede{n[-1]}" in self.sel else self.cores["painel"]
-        self.tela.cmd(f"fill {g['x']},{g['y']},20,14,{fundo}")
+        p = self.pg()
+        img = p["press"] if f"rede{n[-1]}" in self.sel else p["fundo"]
+        self.tela.cmd(f"xpic {g['x']},{g['y']},20,15,{g['x']},{g['y']},{img}")
         for k in range(4):
             if nivel < 0:
                 break
@@ -730,7 +735,7 @@ class App:
             ssid, nivel, prot = vis[k]
             self.texto(f"nome{k}", ssid)
             self.texto(f"st{k}", "conectada" if ssid == atual else ("protegida" if prot else "aberta"),
-                       "ok" if ssid == atual else None)
+                       "ok" if ssid == atual else "apagado")
             self.sinal(f"sinal{k}", nivel)
         eth = re.search(r"inet (\d+\.\d+\.\d+\.\d+)", sh("ip", "-4", "addr", "show", "eth0"))
         self.texto("cabo", f"Cabo de rede: conectado ({eth.group(1)})" if eth else "Cabo de rede: desconectado")
@@ -750,8 +755,12 @@ class App:
         self.redes = sorted(redes.values(), key=lambda r: (r[0] != self.ssid_atual, -r[1]))
 
     def p_teclado(self):
-        self.texto("titulo", f'Senha de "{self.rede_escolhida}"')
-        vis = "•" * max(0, len(self.senha) - 1) + self.senha[-1:]
+        if self.tec_etapa == "ssid":
+            self.texto("titulo", "Nome da rede oculta")
+            vis = self.senha
+        else:
+            self.texto("titulo", f'Senha de "{self.rede_escolhida}"')
+            vis = "•" * max(0, len(self.senha) - 1) + self.senha[-1:]
         self.texto("senha", vis or " ")
         linhas = TECLAS[self.tec_modo]
         for r in range(3):
@@ -767,13 +776,15 @@ class App:
         self.texto("modo_txt", "abc" if self.tec_modo == "123" else "123")
         self.seleciona(["shift"] if self.tec_shift else [])
 
-    def conecta_wifi(self, ssid, senha):
+    def conecta_wifi(self, ssid, senha, oculta=False):
         def wpa(*a):
             return sh(WPA, "-i", "wlan0", *a).strip()
         i = wpa("add_network")
         if not i.isdigit():
             return "sem acesso ao Wi-Fi"
         wpa("set_network", i, "ssid", json.dumps(ssid))
+        if oculta:
+            wpa("set_network", i, "scan_ssid", "1")
         if senha:
             wpa("set_network", i, "psk", json.dumps(senha))
         else:
@@ -1083,7 +1094,9 @@ class App:
             self.aviso = ("buscando redes…", time.time() + 4)
             self.loop.run_in_executor(None, self._busca_e_redesenha)
         elif n == "outra":
-            self.aviso = ("rede oculta: use sk1-wifi-setup", time.time() + 5)
+            self.rede_escolhida, self.senha, self.tec_modo, self.tec_shift = "", "", "abc", False
+            self.tec_etapa, self.oculta = "ssid", True
+            self.mostra("teclado")
         elif n.startswith("rede"):
             k = self.off_rede + int(n[-1])
             if k < len(self.redes):
@@ -1091,6 +1104,7 @@ class App:
                 if ssid == self.ssid_atual:
                     return
                 self.rede_escolhida, self.senha, self.tec_modo, self.tec_shift = ssid, "", "abc", False
+                self.tec_etapa, self.oculta = "senha", False
                 if prot:
                     self.mostra("teclado")
                 else:
@@ -1107,7 +1121,13 @@ class App:
 
     def a_teclado(self, n):
         if n == "conectar":
-            self._conecta(self.rede_escolhida, self.senha)
+            if self.tec_etapa == "ssid":           # nome digitado: agora a senha
+                if self.senha.strip():
+                    self.rede_escolhida, self.senha, self.tec_etapa = self.senha.strip(), "", "senha"
+                    self.cache = {}
+                    self.mostra("teclado", empilha=False)
+                return
+            self._conecta(self.rede_escolhida, self.senha, self.oculta)
             self.volta()
         elif n == "shift":
             self.tec_shift = not self.tec_shift
@@ -1126,11 +1146,11 @@ class App:
             if c < len(linha) and len(self.senha) < 63:
                 self.senha += linha[c].upper() if self.tec_shift else linha[c]
 
-    def _conecta(self, ssid, senha):
+    def _conecta(self, ssid, senha, oculta=False):
         self.aviso = (f"conectando a {ssid}…", time.time() + 25)
 
         def tarefa():
-            erro = self.conecta_wifi(ssid, senha)
+            erro = self.conecta_wifi(ssid, senha, oculta)
             self.ip_cache = self.ip()
             self.ssid_atual = self.ssid()
             self.aviso = (erro, time.time() + 6) if erro else (f"conectada a {ssid}", time.time() + 4)
