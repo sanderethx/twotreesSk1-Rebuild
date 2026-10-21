@@ -547,22 +547,37 @@ PAGINAS = (("inicio", inicio), ("imprimindo", imprimindo), ("arquivos", arquivos
 
 def splash(p):
     """Tela de abertura: é a imagem da page0 no editor, aparece assim que a tela liga."""
-    cx, cy = W / 2, 112
+    cx, cy = W / 2, 100
     for k in range(24, 0, -1):                     # brilho suave do ciano atrás do logo
         r = 30 + k * 9
         p.d.ellipse([(cx - r * 1.6) * e.S, (cy - r) * e.S, (cx + r * 1.6) * e.S, (cy + r) * e.S],
                     fill=mix(BG, A, .10 * (1 - k / 24) ** 1.5))
-    p.ic_nozzle_z(cx, 72, 30, A)
-    f1, f2 = e.font("b", 30), e.font("b", 30)
-    w1 = f1.getlength("SanderEthx ") / e.S
-    w2 = f2.getlength("SK1") / e.S
-    x0 = cx - (w1 + w2) / 2
-    p.text(x0, 128, "SanderEthx ", f1, anchor="lm")
-    p.text(x0 + w1, 128, "SK1", f2, fill=A, anchor="lm")
-    p.label(cx, 160, "Klipper  ·  Moonraker  ·  Mainsail", "m", 10, fill=MUTED, anchor="mm")
-    p.box(cx - 60, 196, 120, 3, fill=PANEL2, r=1.5)
-    p.box(cx - 60, 196, 40, 3, fill=A, r=1.5)
-    p.t("msg", 40, 214, 400, 16, 0, MUTED, "centro", "Iniciando…")
+    icone_splash(p, cx - 6, 50, 28)
+    p.label(cx, 114, "Sander Ethx", "b", 26, anchor="mm")
+    p.label(cx, 145, "SK1", "b", 30, fill=A, anchor="mm")
+    p.label(cx, 174, "Klipper  ·  Moonraker  ·  Mainsail", "m", 10, fill=MUTED, anchor="mm")
+    p.box(cx - 60, 200, 120, 3, fill=PANEL2, r=1.5)
+    p.box(cx - 60, 200, 40, 3, fill=A, r=1.5)
+    p.t("msg", 40, 216, 400, 16, 0, MUTED, "centro", "Iniciando…")
+
+
+def icone_splash(p, cx, cy, r):
+    """Impressão 3D + engenharia reversa: peça impressa (cubo com camadas) sob uma lupa."""
+    k = r * .62                                    # cubo isométrico
+    top = [(cx, cy - k), (cx + k, cy - k / 2), (cx, cy), (cx - k, cy - k / 2)]
+    p.poly(top, mix(BG, A, .55))
+    p.poly([(cx - k, cy - k / 2), (cx, cy), (cx, cy + k), (cx - k, cy + k / 2)], mix(BG, A, .30))
+    p.poly([(cx, cy), (cx + k, cy - k / 2), (cx + k, cy + k / 2), (cx, cy + k)], mix(BG, A, .42))
+    for j in range(1, 5):                          # linhas de camada nas laterais
+        dy = k * j / 5
+        p.line([(cx - k, cy - k / 2 + dy), (cx, cy + dy)], BG, w=1.1)
+        p.line([(cx, cy + dy), (cx + k, cy - k / 2 + dy)], BG, w=1.1)
+    lx, ly, lr = cx + k * .75, cy + k * .55, r * .48   # lupa
+    p.circle(lx, ly, lr + 2.5, fill=BG)
+    p.circle(lx, ly, lr, fill=mix(BG, A, .18), outline=A, w=2.4)
+    p.line([(lx - lr * .45, ly - lr * .15), (lx - lr * .1, ly - lr * .5)], A, w=1.6)   # brilho
+    a = lr * .72
+    p.line([(lx + a, ly + a), (lx + a + r * .42, ly + a + r * .42)], A, w=4)
 
 
 def extras():
