@@ -572,8 +572,7 @@ def splash(p):
     p.label(cx, 114, "Sander Ethx", "b", 26, anchor="mm")
     p.label(cx, 145, "SK1", "b", 30, fill=A, anchor="mm")
     p.label(cx, 174, "Klipper  ·  Moonraker  ·  Mainsail", "m", 10, fill=MUTED, anchor="mm")
-    p.box(cx - 60, 200, 120, 3, fill=PANEL2, r=1.5)
-    p.box(cx - 60, 200, 40, 3, fill=A, r=1.5)
+    # a barra de carregamento é desenhada (animada) pelo cliente: não vai na imagem
     p.t("msg", 40, 216, 400, 16, 0, MUTED, "centro", "Iniciando…")
 
 
