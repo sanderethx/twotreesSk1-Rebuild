@@ -23,7 +23,9 @@ systemctl enable --now sk1-tela.service
 
 # Moonraker: permite reiniciar o serviço pelo Mainsail (e tira o mksclient)
 if [ -f "$ASVC" ]; then
-    sed -i '/^mksclient$/d' "$ASVC"
+    # limpa o arquivo: bytes nulos e espaços (sobras de um desligamento) e o mksclient
+    tr -d '\000' < "$ASVC" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//; /^$/d; /^mksclient$/d' > "$ASVC.tmp"
+    mv "$ASVC.tmp" "$ASVC"
     if ! grep -qx sk1-tela "$ASVC"; then
         echo sk1-tela >> "$ASVC"
         chown mks:mks "$ASVC"
