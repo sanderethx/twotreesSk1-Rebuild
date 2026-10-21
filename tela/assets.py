@@ -19,6 +19,7 @@ Saída em PASTA_SAIDA:
 Uso: assets.py PASTA_FONTES_INTER PASTA_SAIDA
 """
 import json
+import math
 import os
 import sys
 
@@ -99,7 +100,10 @@ class P(Page):
             self.box(x, y, w, h, fill=pf, r=r, outline=po)
         else:
             self.box(x, y, w, h, fill=fill, r=r, outline=outline)
-        self.botoes.append(dict(n=n, x=round(x), y=round(y), w=round(w), h=round(h), sel=sel))
+        # área que o xpic recorta: cobre todo o desenho (coordenadas fracionárias e a
+        # borda de 1 px em x+w e y+h), senão a borda do selecionado sai cortada
+        x0, y0 = math.floor(x), math.floor(y)
+        self.botoes.append(dict(n=n, x=x0, y=y0, w=math.ceil(x + w) + 1 - x0, h=math.ceil(y + h) + 1 - y0, sel=sel))
 
     def barra(self, n, x, y, w, h, cor, frac):
         self.barras.append(dict(n=n, x=round(x), y=round(y), w=round(w), h=round(h), cor=cor, fundo=PANEL2,
