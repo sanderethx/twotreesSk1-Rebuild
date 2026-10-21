@@ -443,12 +443,25 @@ def teclado(p):
             p.t(f"t{r}{c}", x + 2, y + 8, kw - 4, 24, 2, TEXT, "centro", ch)
     y = 74 + 3 * (kh + 6)
     for n, x, w, lab in (("shift", 8, 70, "⇧"), ("modo", 82, 70, None), ("espaco", 156, 214, "Espaço"),
-                         ("apagar", 374, 98, "Apagar")):
+                         ("apagar", 374, 98, None)):
         p.b(n, x, y, w, kh, fill=PANEL2, r=6)
-        if lab:
+        if n == "apagar":
+            ic_backspace(p, x + w / 2, y + kh / 2, 26, TEXT)
+        elif lab:
             p.text(x + w / 2, y + kh / 2, lab, e.font("m", 11) if lab != "⇧" else e.font("m", 16), anchor="mm")
         else:
             p.t("modo_txt", x + 4, y + 12, w - 8, 16, 0, TEXT, "centro", "123")
+
+
+def ic_backspace(p, cx, cy, t, c):
+    """Tecla apagar: etiqueta com ponta à esquerda e um X dentro."""
+    w, h = t, t * .66
+    pts = [(cx - w * .5, cy), (cx - w * .22, cy - h / 2), (cx + w * .5, cy - h / 2),
+           (cx + w * .5, cy + h / 2), (cx - w * .22, cy + h / 2), (cx - w * .5, cy)]
+    p.line(pts, c, w=1.8)
+    xc, k = cx + w * .1, h * .22
+    p.line([(xc - k, cy - k), (xc + k, cy + k)], c, w=1.8)
+    p.line([(xc - k, cy + k), (xc + k, cy - k)], c, w=1.8)
 
 
 def sistema(p):
