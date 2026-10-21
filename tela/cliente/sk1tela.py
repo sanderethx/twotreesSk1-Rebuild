@@ -30,7 +30,7 @@ TW_CAB = bytes.fromhex("3aa1bb447ffffe")      # cabeçalho dos pacotes do twfile
 # macro, IP, senha, teclas, versões)
 LIVRE = re.compile(r"^(ip|arquivo|nome\d?|senha|titulo|modo_txt|t\d\d|klipper|moonraker|mainsail)$")
 GCODES = os.path.expanduser("~/printer_data/gcodes")
-FUNDO_MINI = {"ep0": (14, 16, 20), "ep1": (14, 16, 20)}   # cor em volta da miniatura; as demais: (26, 29, 35)
+FUNDO_MINI = {"ep0": (20, 22, 27), "ep1": (14, 16, 20)}   # cor em volta da miniatura; as demais: (26, 29, 35)
 log = logging.getLogger("sk1tela")
 AQUI = os.path.dirname(os.path.abspath(__file__))
 
@@ -73,19 +73,22 @@ def traduz(msg):
     return msg
 
 
-def gera_jpg(caminho, lado, fundo):
-    """Miniatura do fatiador -> JPG baseline (o único JPG que a TJC mostra) do tamanho do slot."""
+def gera_jpg(caminho, cl, lado, fundo):
+    """Miniatura do fatiador -> JPG baseline de cl x cl (múltiplo de 16: o decodificador da TJC
+    listra outros tamanhos), com a moldura do slot (lado x lado) centrada e a peça dentro."""
     import io
     from PIL import Image, ImageDraw
     k = 3                                          # desenha em 3x e reduz (cantos suaves)
-    tela = Image.new("RGB", (lado * k, lado * k), fundo)
-    ImageDraw.Draw(tela).rounded_rectangle([0, 0, lado * k - 1, lado * k - 1], 8 * k, fill=(20, 22, 27))
+    tela = Image.new("RGB", (cl * k, cl * k), fundo)
+    o = (cl - lado) * k // 2                       # negativo quando a moldura é maior que o JPG
+    ImageDraw.Draw(tela).rounded_rectangle([o, o, o + lado * k - 1, o + lado * k - 1], 8 * k, fill=(20, 22, 27))
     im = Image.open(caminho).convert("RGBA")
+    util = min(cl, lado) * k
     m = max(3, lado // 16) * k
-    im.thumbnail((lado * k - 2 * m, lado * k - 2 * m), Image.LANCZOS)
-    tela.paste(im, ((lado * k - im.width) // 2, (lado * k - im.height) // 2), im)
+    im.thumbnail((util - 2 * m, util - 2 * m), Image.LANCZOS)
+    tela.paste(im, ((cl * k - im.width) // 2, (cl * k - im.height) // 2), im)
     out = io.BytesIO()
-    tela.resize((lado, lado), Image.LANCZOS).save(out, "JPEG", quality=88, progressive=False)
+    tela.resize((cl, cl), Image.LANCZOS).save(out, "JPEG", quality=88, progressive=False)
     return out.getvalue()
 
 
@@ -132,9 +135,9 @@ class Tela:
     def cmd(self, c):
         self.fila.put(c.encode("utf-8") + END)
 
-    def arquivo(self, caminho, dados, depois=()):
+    def arquivo(self, caminho, dados, depois=(), fim=None):
         """Envia um arquivo para a tela (twfile) na ordem da fila; 'depois' só vai se der certo."""
-        self.fila.put(lambda: self._transfere(caminho, dados, depois))
+        self.fila.put(lambda: self._transfere(caminho, dados, depois, fim))
 
     def _escritor(self):
         while True:
@@ -157,7 +160,7 @@ class Tela:
                 break
         return buf
 
-    def _transfere(self, caminho, dados, depois):
+    def _transfere(self, caminho, dados, depois, fim=None):
         """Protocolo twfile da TJC: 0xFE pronto, pacotes de até 4096 bytes com cabeçalho
         de 12 bytes (ID e tamanho little-endian), 0x05 por pacote, 0xFD no fim."""
         s = self.s
@@ -196,6 +199,8 @@ class Tela:
         if ok:
             for c in depois:
                 s.write(c.encode("utf-8") + END)
+            if fim:
+                self.loop.call_soon_threadsafe(fim)
 
     def _leitor(self, s):
         buf = b""
@@ -306,7 +311,9 @@ class App:
         self.ep_vis, self.ep_quer = set(), {}
         self.pagina, self.cache, self.apertado = nome, {}, None
         p = self.pg()
-        self.tela.cmd(f"pic 0,0,{p['fundo']}")
+        # fundo pela própria page0: quando a tela redesenha a página sozinha (vis de
+        # componente), ela usa este fundo, e não a abertura
+        self.tela.cmd(f"page0.pic={p['fundo']}")
         if nome == "splash":
             self.loop.create_task(self.anima_splash())
         self.sel = set()                    # o fundo novo apagou as seleções; desenha() refaz
@@ -343,9 +350,12 @@ class App:
         for g in p["sinais"]:                # e as barrinhas de sinal também
             if b["x"] <= g["x"] < b["x"] + b["w"] and b["y"] <= g["y"] < b["y"] + b["h"]:
                 self.cache.pop(("s", g["n"]), None)
-        for m in self.minis_em(b):           # e a miniatura por cima do botão
-            if m["comp"] in self.ep_vis:
-                self.tela.cmd(f"ref {m['comp']}")
+
+    def refaz(self):
+        """Redesenha tudo que o cliente pinta (textos, seleções, barras, linhas vazias):
+        a tela apaga isso quando redesenha a página sozinha."""
+        self.cache, self.sel = {}, set()
+        self.desenha()
 
     def minis_em(self, b):
         return [m for m in self.pg()["miniaturas"]
@@ -358,10 +368,10 @@ class App:
             return
         comp = m["comp"]
         self.ep_quer[comp] = arquivo
-        if comp in self.ep_vis:              # tira a anterior e devolve o fundo do slot
+        if comp in self.ep_vis:              # tira a anterior (a tela redesenha a página toda)
             self.ep_vis.discard(comp)
             self.tela.cmd(f"vis {comp},0")
-            self.tela.cmd(f"xpic {m['x']},{m['y']},{m['w']},{m['h']},{m['x']},{m['y']},{self.pg()['fundo']}")
+            self.loop.call_soon(self.refaz)
         if arquivo:
             self.loop.create_task(self._carrega_mini(comp, m, arquivo, self.pagina))
 
@@ -373,11 +383,11 @@ class App:
             return
         t = max(thumbs, key=lambda t: t.get("width", 0))
         caminho = os.path.join(GCODES, os.path.dirname(arquivo), t["relative_path"])
-        chave = (caminho, m["w"], comp in FUNDO_MINI)
+        chave = (caminho, m["cl"], m["w"], comp in FUNDO_MINI)
         dados = self.jpg_cache.get(chave)
         if dados is None:
             try:
-                dados = await self.loop.run_in_executor(None, gera_jpg, caminho, m["w"],
+                dados = await self.loop.run_in_executor(None, gera_jpg, caminho, m["cl"], m["w"],
                                                         FUNDO_MINI.get(comp, (26, 29, 35)))
             except Exception as e:
                 log.info("miniatura %s: %s", arquivo, e)
@@ -387,7 +397,8 @@ class App:
             return                           # o usuário já saiu da página ou rolou a lista
         ram = f"ram/{comp}.jpg"
         self.tela.cmd(f'delfile "{ram}"')
-        self.tela.arquivo(ram, dados, (f'{comp}.path="{ram}"', f"vis {comp},1", f"ref {comp}"))
+        # mostrar o componente faz a tela redesenhar a página toda: depois refaz os textos
+        self.tela.arquivo(ram, dados, (f'{comp}.path="{ram}"', f"vis {comp},1"), fim=self.refaz)
         self.ep_vis.add(comp)
 
     def sprite_de(self, n, estado):
@@ -463,6 +474,7 @@ class App:
                 if m["comp"] in self.ep_vis:
                     self.ep_vis.discard(m["comp"])
                     self.tela.cmd(f"vis {m['comp']},0")
+                    self.loop.call_soon(self.refaz)
             self.tela.cmd(f"fill {b['x']},{b['y']},{b['w']},{b['h']},{self.cores['fundo']}")
             for t in self.pg()["textos"]:
                 if t["botao"] == n:

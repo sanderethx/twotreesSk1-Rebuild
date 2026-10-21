@@ -114,7 +114,12 @@ class P(Page):
         """Miniatura do arquivo: o espaço fica com um cubo genérico até o cliente desenhar."""
         self.box(x, y, lado, lado, fill=(20, 22, 27), r=8)
         self.thumb(x + lado * .1, y + lado * .1, lado * .8, LINE)
-        self.minis.append(dict(n=n, x=round(x), y=round(y), w=round(lado), h=round(lado), comp=comp))
+        # o decodificador JPG da TJC só funciona com lados múltiplos de 16 (46 e 116 saíam
+        # listrados; 176 ok): o componente usa o múltiplo de 16 mais próximo, centrado no slot
+        cl = int(round(lado / 16) * 16)
+        cx, cy = round(x + (lado - cl) / 2), round(y + (lado - cl) / 2)
+        self.minis.append(dict(n=n, x=round(x), y=round(y), w=round(lado), h=round(lado), comp=comp,
+                               cx=cx, cy=cy, cl=cl))
 
     def sinal(self, n, x, y):
         self.sinais.append(dict(n=n, x=round(x), y=round(y)))
