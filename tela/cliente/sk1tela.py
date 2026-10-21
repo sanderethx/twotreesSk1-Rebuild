@@ -687,7 +687,7 @@ class App:
             r = await self.mr.chama("machine.update.status")
             for n in ("klipper", "moonraker", "mainsail"):
                 vi = r.get("version_info", {}).get(n, {})
-                self.versoes[n] = vi.get("version") or vi.get("full_version_string", "—")
+                self.versoes[n] = re.sub(r"-0$", "", vi.get("version") or vi.get("full_version_string", "—"))
         except Exception:
             pass
         self.sujo.set()

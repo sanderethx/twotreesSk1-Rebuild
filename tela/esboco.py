@@ -192,7 +192,7 @@ class Page:
                    (cx - t * .1, cy + t * .5), (cx + t * .3, cy - t * .08), (cx + t * .02, cy - t * .08)], c)
 
     def ic_power(self, cx, cy, t, c):
-        self.arc(cx, cy + t * .04, t * .4, 300, 600 - 360 + 360 - 60, c, w=2)
+        self.arc(cx, cy + t * .04, t * .4, 300, 600, c, w=2)      # abertura de 60° no topo
         self.line([(cx, cy - t * .5), (cx, cy - t * .05)], c, w=2)
 
     def ic_motor_off(self, cx, cy, t, c):
