@@ -683,7 +683,15 @@ def zoffset(p):
     p.label(418, 238, "Aceitar", "b", 13, fill=BG, anchor="mm")
 
 
-PAGINAS_EXTRAS = (("zoffset", zoffset),)
+def alerta_z(p):
+    """Depois da impressão (ou ao ligar): salvar o ajuste de altura feito durante a impressão."""
+    dialogo(p, inicio, "Salvar altura do bico?",
+            ("Durante a impressão o bico foi ajustado em +0,050 mm.", "Z-offset passa de 1,094 para 1,044 mm.",
+             "Salvar reinicia o Klipper por alguns segundos.", ""),
+            (("descartar", "Descartar", PANEL2, TEXT), ("salvar", "Salvar", A, BG)), A)
+
+
+PAGINAS_EXTRAS = (("zoffset", zoffset), ("alerta_z", alerta_z))
 
 
 def extras():

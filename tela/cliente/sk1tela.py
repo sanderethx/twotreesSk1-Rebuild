@@ -30,6 +30,7 @@ TW_CAB = bytes.fromhex("3aa1bb447ffffe")      # cabeçalho dos pacotes do twfile
 # macro, IP, senha, teclas, versões)
 LIVRE = re.compile(r"^(ip|arquivo|nome\d?|senha|titulo|modo_txt|t\d\d|klipper|moonraker|mainsail)$")
 GCODES = os.path.expanduser("~/printer_data/gcodes")
+ESTADO = os.path.expanduser("~/printer_data/sk1-tela.json")   # ajuste de Z ainda não salvo
 FUNDO_MINI = {"ep0": (20, 22, 27), "ep1": (14, 16, 20)}   # cor em volta da miniatura; as demais: (26, 29, 35)
 log = logging.getLogger("sk1tela")
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -291,6 +292,8 @@ class App:
         self.confirmar_em, self.aviso = {}, None
         self.ultimo_toque, self.apagada = time.time(), False
         self.ja_alertou_filamento = False
+        self.z_ajuste = float(self.carrega_estado().get("z_ajuste", 0) or 0)
+        self.estava_imprimindo = False
         self.args = a
         self.loop = asyncio.get_event_loop()
         self.tela = Tela(a.port, self.loop, self.msg_tela)
@@ -309,6 +312,7 @@ class App:
         for comp in self.ep_vis:            # miniaturas (componentes da page0) somem antes do fundo novo
             self.tela.cmd(f"vis {comp},0")
         self.ep_vis, self.ep_quer = set(), {}
+        log.info("página %s", nome)
         self.pagina, self.cache, self.apertado = nome, {}, None
         p = self.pg()
         # fundo pela própria page0: quando a tela redesenha a página sozinha (vis de
@@ -519,8 +523,32 @@ class App:
     def status(self, dados):
         for obj, val in dados.items():
             self.st.setdefault(obj, {}).update(val)
+        if self.imprimindo():                # guarda o ajuste de altura feito na impressão
+            z = (self.o("gcode_move").get("homing_origin") or [0, 0, 0])[2]
+            if abs(z - self.z_ajuste) > 1e-6:
+                self.z_ajuste = z
+                self.salva_estado()
         self.automatico()
         self.sujo.set()
+
+    def carrega_estado(self):
+        try:
+            return json.load(open(ESTADO, encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+
+    def salva_estado(self):
+        """O ajuste de Z é temporário no Klipper (some ao reiniciar): fica num arquivo até
+        o usuário salvar ou descartar."""
+        try:
+            with open(ESTADO + ".tmp", "w", encoding="utf-8") as fh:
+                json.dump({"z_ajuste": round(self.z_ajuste, 4)}, fh)
+            os.replace(ESTADO + ".tmp", ESTADO)
+        except OSError as e:
+            log.warning("estado: %s", e)
+
+    def pergunta_z(self):
+        return abs(self.z_ajuste) >= 0.0005 and not self.imprimindo() and self.klippy_ok()
 
     def evento(self, metodo, params):
         if metodo in ("notify_klippy_ready", "notify_klippy_shutdown", "notify_klippy_disconnected", "desconectado"):
@@ -540,7 +568,15 @@ class App:
         wh = self.o("webhooks").get("state")
         if self.pagina == "splash" and wh == "ready":
             self.mostra(self.home(), empilha=False)
+            if self.pergunta_z():            # ajuste de Z de uma impressão anterior, ainda não salvo
+                self.mostra("alerta_z")
             return
+        if self.estava_imprimindo and not self.imprimindo() and self.pergunta_z() \
+                and self.pagina != "alerta_z":
+            self.estava_imprimindo = False
+            self.mostra("alerta_z")
+            return
+        self.estava_imprimindo = self.imprimindo()
         if wh in ("shutdown", "error") and self.pagina != "alerta_erro":
             self.mostra("alerta_erro")
             return
@@ -1018,6 +1054,14 @@ class App:
         self.texto("linha0", f"A impressão foi pausada na camada {cl}." if cl else "A impressão foi pausada.")
         self.texto("linha1", "Troque o filamento e toque em Retomar.")
 
+    def p_alerta_z(self):
+        z = self.z_ajuste
+        salvo = self.o("configfile").get("settings", {}).get("probe", {}).get("z_offset")
+        self.texto("linha0", f"Durante a impressão o bico foi ajustado em {'+' if z >= 0 else '−'}{num(abs(z), 3)} mm.")
+        self.texto("linha1", f"Z-offset passa de {num(salvo, 3)} para {num(salvo - z, 3)} mm." if salvo is not None else "")
+        self.texto("linha2", "Salvar reinicia o Klipper por alguns segundos.")
+        self.texto("linha3", "")
+
     def p_alerta_erro(self):
         wh = self.o("webhooks")
         msg = traduz((wh.get("state_message") or "Klipper parado").strip().splitlines()[0])
@@ -1194,6 +1238,19 @@ class App:
                 self.volta()
             else:
                 self.mostra("filamento")
+        elif pg == "alerta_z":
+            z = self.z_ajuste
+            if n == "salvar":
+                if self.imprimindo():
+                    self.aviso = ("Indisponível durante a impressão", time.time() + 4)
+                    return
+                # reaplica o ajuste (some se o Klipper reiniciou) e grava no z_offset do probe
+                self.gcode(f"SET_GCODE_OFFSET Z={z:.4f}\nZ_OFFSET_APPLY_PROBE\nSAVE_CONFIG")
+            else:
+                self.gcode("SET_GCODE_OFFSET Z=0")
+            self.z_ajuste = 0.0
+            self.salva_estado()
+            self.volta()
         elif pg == "alerta_erro":
             if n == "reiniciar":
                 self.rpc("printer.firmware_restart")
@@ -1223,7 +1280,7 @@ class App:
             self.gcode(f"M106 S{max(0, min(100, v)) * 2.55:.0f}")
         elif n == "salvar_z":
             if self.imprimindo():
-                self.aviso = ("salve depois que a impressão terminar", time.time() + 4)
+                self.aviso = ("Ao terminar, a tela pergunta se quer salvar", time.time() + 5)
             elif abs((gm.get("homing_origin") or [0, 0, 0])[2]) < 0.0005:
                 self.aviso = ("nada para salvar", time.time() + 3)
             elif self.confirma("salvar_z"):
@@ -1434,6 +1491,10 @@ class App:
             n += 1
             if n % 5 == 0:
                 self.ip_cache = await self.loop.run_in_executor(None, self.ip)
+            # a cada 30 s reescreve tudo: se a tela redesenhar a página sozinha (e apagar os
+            # textos), ela se recupera sem ninguém tocar
+            if n % 15 == 0 and not self.toque_ini and self.pagina not in (None, "splash"):
+                self.refaz()
             # tela apaga após 10 min sem toque (fora de impressão); o 1º toque só acende
             if not self.apagada and not self.imprimindo() and time.time() - self.ultimo_toque > 600:
                 self.apagada = True
@@ -1472,6 +1533,15 @@ def main():
     ap.add_argument("-v", action="store_true")
     a = ap.parse_args()
     logging.basicConfig(level=logging.DEBUG if a.v else logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    # log próprio em printer_data/logs (aparece no Mainsail e sobrevive a reinícios)
+    try:
+        from logging.handlers import RotatingFileHandler
+        fh = RotatingFileHandler(os.path.expanduser("~/printer_data/logs/sk1-tela.log"),
+                                 maxBytes=1_000_000, backupCount=2, encoding="utf-8")
+        fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+        logging.getLogger().addHandler(fh)
+    except OSError:
+        pass
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
     app = App(a)

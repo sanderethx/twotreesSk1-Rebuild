@@ -3358,6 +3358,81 @@
    "barras": [],
    "miniaturas": [],
    "sinais": []
+  },
+  "alerta_z": {
+   "fundo": 40,
+   "press": 41,
+   "textos": [
+    {
+     "n": "linha0",
+     "x": 52,
+     "y": 88,
+     "w": 376,
+     "h": 16,
+     "f": 0,
+     "cor": 61277,
+     "al": "centro",
+     "ex": "Durante a impressão o bico foi ajustado em +0,050 mm.",
+     "botao": null
+    },
+    {
+     "n": "linha1",
+     "x": 52,
+     "y": 107,
+     "w": 376,
+     "h": 16,
+     "f": 0,
+     "cor": 61277,
+     "al": "centro",
+     "ex": "Z-offset passa de 1,094 para 1,044 mm.",
+     "botao": null
+    },
+    {
+     "n": "linha2",
+     "x": 52,
+     "y": 126,
+     "w": 376,
+     "h": 16,
+     "f": 0,
+     "cor": 61277,
+     "al": "centro",
+     "ex": "Salvar reinicia o Klipper por alguns segundos.",
+     "botao": null
+    },
+    {
+     "n": "linha3",
+     "x": 52,
+     "y": 145,
+     "w": 376,
+     "h": 16,
+     "f": 0,
+     "cor": 61277,
+     "al": "centro",
+     "ex": "",
+     "botao": null
+    }
+   ],
+   "botoes": [
+    {
+     "n": "descartar",
+     "x": 60,
+     "y": 172,
+     "w": 176,
+     "h": 45,
+     "sel": false
+    },
+    {
+     "n": "salvar",
+     "x": 245,
+     "y": 172,
+     "w": 176,
+     "h": 45,
+     "sel": false
+    }
+   ],
+   "barras": [],
+   "miniaturas": [],
+   "sinais": []
   }
  },
  "fontes": {
