@@ -1,16 +1,29 @@
 ; Teste em modo batch (sem hardware): config + macros usadas pela tela e pelo fatiador
 ; (o probe simulado dá alturas falsas: a malha medida aqui fica absurda, por isso
 ; o START_PRINT usa a malha salva e a medição fica para o fim)
+; Em modo batch o M118 não vai para o log: as conferências usam CHECK_* (sim_check.cfg).
+EXCLUDE_OBJECT_DEFINE NAME=cubo CENTER=128,128 POLYGON=[[118,118],[138,118],[138,138],[118,138]]
 G28
 Z_TILT_ADJUST
 CHECK_STATUS
-START_PRINT BED=0 EXTRUDER=0 MESH=0
+START_PRINT BED=0 EXTRUDER=0 MESH=0 MATERIAL=PETG
+CHECK_POS NOME=purga_adaptativa
+START_PRINT BED=0 EXTRUDER=0 MESH=0 MATERIAL=ABS SOAK=0 PURGE=front
+M106 S128
+M106 P2 S128
+M106 P3 S255
+M107 P2
+M107 P3
+M107
 G1 X100 Y100 F6000
 G2 X120 Y100 I10 J0 F3000
+SET_RETRACTION RETRACT_LENGTH=0.5
+G10
+G11
+PA_TORRE
 END_PRINT
+CHECK_POS NOME=end_print
 CANCEL_PRINT
-SET_FAN_SPEED FAN=Side_fan SPEED=1
-SET_FAN_SPEED FAN=Filter_fan SPEED=0
 SET_PIN PIN=caselight VALUE=1
 INVERT
 SET_FILAMENT_SENSOR SENSOR=fila ENABLE=1
@@ -18,4 +31,5 @@ SET_GCODE_OFFSET Z_ADJUST=+0.01
 SET_HEATER_TEMPERATURE heater=extruder TARGET=0
 G29
 TEST_SPEED ITERATIONS=1
+CHECK_POS NOME=test_speed
 BED_MESH_CALIBRATE

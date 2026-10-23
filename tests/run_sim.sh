@@ -37,10 +37,14 @@ for KLIPPER in "$@"; do
         else echo "  FALHA $2  (esperado: $1)"; fail=1; fi
     }
     check "CHECK z_tilt applied=True" "z_tilt aplicado"
-    check "CHECK homed=xyz"          "eixos com home"
-    check "START_PRINT finalizado"    "START_PRINT completo"
-    check "Impressao finalizada"      "END_PRINT completo"
-    check "TEST_SPEED concluído"      "TEST_SPEED completo"
+    check "CHECK homed=xyz" "eixos com home"
+    check "CHECK pos purga_adaptativa X=163.0 Y=110.0" "START_PRINT completo, purga ao lado da peça"
+    check "CHECK set_fan Side_fan=0.50" "M106 P2 vai para a ventoinha lateral"
+    check "CHECK set_fan Filter_fan=1.00" "M106 P3 (e o ABS) ligam o filtro"
+    check "CHECK set_fan Side_fan=0.00" "M107 P2 desliga a lateral"
+    check "CHECK set_fan Filter_fan=0.00" "M107 P3 desliga o filtro"
+    check "CHECK pos end_print X=10.0 Y=245.0" "END_PRINT completo (estacionou)"
+    check "CHECK pos test_speed X=236.0 Y=236.0" "TEST_SPEED completo"
     if grep -qiE "^(Config error|Error|Internal error)|Unknown command" "$OUT/klippy.log"; then
         echo "  FALHA erros no log:"; grep -iE "^(Config error|Error|Internal error)|Unknown command" "$OUT/klippy.log" | head -5
         fail=1

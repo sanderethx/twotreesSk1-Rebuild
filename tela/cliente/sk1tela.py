@@ -45,9 +45,9 @@ MATERIAIS = (("PLA", 200, 60), ("PETG", 240, 80), ("ABS", 250, 100))
 MATERIAL_SEM_USO = 300   # s: aquecimento da página Filamento desliga sozinho sem uso
 TECLAS = {"abc": ("qwertyuiop", "asdfghjkl", "zxcvbnm"),
           "123": ("1234567890", "@#$%&*-+=", "!?_.,:/")}
-MACROS_OCULTAS = {"G29", "G31", "G32", "M701", "M702", "RUN_SHELL_COMMAND", "RESUME_INTERRUPTED",
-                  "OBICO_LINK_STATUS", "PAUSE", "RESUME", "CANCEL_PRINT", "START_PRINT", "END_PRINT",
-                  "STOP_PRINT", "PUSH", "INVERT"}
+# macros que não fazem sentido tocar à mão (usadas pelo fatiador ou por outras macros)
+MACROS_OCULTAS = {"G29", "M701", "M702", "PAUSE", "RESUME", "CANCEL_PRINT", "START_PRINT", "END_PRINT",
+                  "INVERT", "M106", "M107", "M600", "ADAPTIVE_PURGE", "PARK_PRINT"}
 TRADUCOES = (  # trechos de mensagens do Klipper -> português
     ("not heating at expected rate", "o aquecedor não esquenta como esperado"),
     ("Heater extruder", "bico"), ("Heater heater_bed", "mesa"),
