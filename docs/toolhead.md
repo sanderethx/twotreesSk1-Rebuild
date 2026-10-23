@@ -28,7 +28,7 @@ Identificada por foto. Anunciada como "Placa Thr V1.0 Klipper Hotend Canbus Orig
 | (onboard) | ADXL345: DO/CS/SCK/DI | gpio12 / gpio13 / gpio14 / gpio15 | `[adxl345]` SPI por software |
 | J2 | UART0 RX/TX | gpio1 / gpio0 | `[mcu MKS_THR] serial: /dev/ttyS0` |
 
-Observação: o mksclient assina `heater_fan fan1`, que não existe no config atual (a ventoinha do hotend está ligada direto no VIN0). A tela simplesmente não recebe esse objeto.
+Observação: as ventoinhas J1 "Hotend FAN" e J6 "Board FAN" ficam sempre ligadas (VIN0); ver o plano do MOSFET + `[heater_fan]` para desligar a do bico com ele frio.
 
 ### Configuração de compilação recomendada (Klipper novo)
 

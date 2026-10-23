@@ -63,11 +63,11 @@ sudo reboot
 O `install.sh` copia o repositório para `/home/mks/sk1` e:
 - confere os ajustes da placa (`system/board-setup.sh`);
 - instala Klipper (master), Moonraker na última versão estável (tag), Mainsail (release
-  estável), timelapse, Katapult (ferramenta) e Shake&Tune;
-- cria `~/printer_data` com a configuração deste repositório e os links antigos
-  que a tela usa (`~/klipper_config`, `~/klipper_logs`, `~/gcode_files`);
-- liga o `twotrees_compat` ao Klipper sem alterar o repositório dele;
-- instala a tela (`mksclient`) e roda `harden.sh` (SSH passa a aceitar só a chave).
+  estável), timelapse e Katapult (ferramenta);
+- cria `~/printer_data` com a configuração deste repositório;
+- instala a tela (`sk1-tela`, com o Pillow no `klippy-env`);
+- liga os registros persistentes e o watchdog (`system/logs-watchdog.sh`);
+- roda `harden.sh` (SSH passa a aceitar só a chave).
 
 ## 5. Firmwares
 

@@ -3,11 +3,10 @@
 #
 # Uso, como root (na imagem preparada o repositório vem em /opt/sk1 e é
 # copiado para /home/mks/sk1):
-#   sudo /opt/sk1/scripts/install.sh [--no-shaketune] [--restore DIR]
+#   sudo /opt/sk1/scripts/install.sh
 #
-#   --restore DIR   pasta com os arquivos salvos da instalação antiga
-#                   (saved_variables.cfg); opcional
-#   --no-shaketune  não instala o Shake&Tune
+# Só componentes nativos (Klipper, Moonraker, Mainsail) e abertos (timelapse,
+# Katapult, a tela sk1-tela deste repositório).
 #
 # Pode ser rodado de novo: cada etapa verifica o que já existe.
 # Não grava firmware nas placas (ver docs/firmware.md).
@@ -17,25 +16,15 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 U=mks
 H=/home/$U
 PD=$H/printer_data
-WITH_SHAKETUNE=1
-RESTORE=""
 
 KLIPPER_REPO=https://github.com/Klipper3d/klipper.git
 MOONRAKER_REPO=https://github.com/Arksine/moonraker.git
 KATAPULT_REPO=https://github.com/Arksine/katapult.git
 TIMELAPSE_REPO=https://github.com/mainsail-crew/moonraker-timelapse.git
-SHAKETUNE_REPO=https://github.com/Frix-x/klippain-shaketune.git
 MAINSAIL_ZIP=https://github.com/mainsail-crew/mainsail/releases/latest/download/mainsail.zip
 
 ARGS=("$@")
-while [ $# -gt 0 ]; do
-    case "$1" in
-        --no-shaketune) WITH_SHAKETUNE=0 ;;
-        --restore) RESTORE="$2"; shift ;;
-        *) sed -n '2,13p' "$0"; exit 1 ;;
-    esac
-    shift
-done
+[ $# -eq 0 ] || { sed -n '2,10p' "$0"; exit 1; }
 
 step() { echo; echo "######## $*"; }
 as_mks() { sudo -u $U -H bash -c "$*"; }
@@ -66,7 +55,7 @@ if ! id $U >/dev/null 2>&1; then
     echo "Defina a senha do usuário $U:"
     passwd $U
 fi
-# O repositório mora em ~mks/sk1 (o twotrees_compat e o mksclient apontam para lá)
+# O repositório mora em ~mks/sk1 (a tela sk1-tela roda de lá)
 if [ "$REPO" != "$H/sk1" ]; then
     install -d -o $U -g $U $H/sk1
     cp -a "$REPO/." $H/sk1/
@@ -106,15 +95,8 @@ step "Placa SK1: tela (UART1), Wi-Fi (AP6212) e SPI"
 "$REPO/system/board-setup.sh" "$REPO"
 
 # ---------------------------------------------------------------------------
-step "Estrutura printer_data e caminhos antigos que a tela usa"
+step "Estrutura printer_data"
 as_mks "mkdir -p $PD/config $PD/logs $PD/gcodes $PD/comms $PD/systemd $PD/timelapse"
-for pair in klipper_config:config klipper_logs:logs gcode_files:gcodes; do
-    old=${pair%%:*}; new=${pair##*:}
-    if [ -e "$H/$old" ] && [ ! -L "$H/$old" ]; then
-        mv "$H/$old" "$H/$old.antigo.$(date +%s)"
-    fi
-    as_mks "ln -sfn $PD/$new $H/$old"
-done
 
 # ---------------------------------------------------------------------------
 step "Configuração da impressora"
@@ -123,15 +105,6 @@ if [ ! -f $PD/config/printer.cfg ]; then
 else
     echo "  printer.cfg já existe: mantido (repositório não sobrescreve)"
 fi
-if [ ! -f $PD/config/saved_variables.cfg ]; then
-    if [ -n "$RESTORE" ] && [ -f "$RESTORE/saved_variables.cfg" ]; then
-        install -o $U -g $U -m 644 "$RESTORE/saved_variables.cfg" $PD/config/
-    else
-        as_mks "printf '[Variables]\nwas_interrupted = False\n' > $PD/config/saved_variables.cfg"
-    fi
-fi
-# mksclient restaura printer.cfg a partir deste arquivo se ele sumir
-as_mks "cp $PD/config/printer.cfg $H/printer.cfg.bak"
 
 # ---------------------------------------------------------------------------
 step "Klipper"
@@ -144,10 +117,6 @@ echo "  klipper: master $(sudo -u $U git -C $H/klipper describe --tags --always)
 as_mks "[ -d $H/klippy-env ] || python3 -m venv $H/klippy-env"
 as_mks "$H/klippy-env/bin/pip install -q --upgrade pip"
 as_mks "$H/klippy-env/bin/pip install -q -r $H/klipper/scripts/klippy-requirements.txt"
-# Módulo de compatibilidade (link, fora do controle de versão do Klipper)
-as_mks "ln -sfn $REPO/klipper/extras/twotrees_compat.py $H/klipper/klippy/extras/twotrees_compat.py"
-grep -qx 'klippy/extras/twotrees_compat.py' $H/klipper/.git/info/exclude || \
-    echo 'klippy/extras/twotrees_compat.py' >> $H/klipper/.git/info/exclude
 cat > $PD/systemd/klipper.env <<EOF
 KLIPPER_ARGS="$H/klipper/klippy/klippy.py $PD/config/printer.cfg -I $PD/comms/klippy.serial -l $PD/logs/klippy.log -a $PD/comms/klippy.sock"
 EOF
@@ -182,7 +151,7 @@ checkout_latest_tag $H/moonraker
 as_mks "$H/moonraker/scripts/install-moonraker.sh -d $PD -c $PD/config/moonraker.conf"
 # Serviços que o Moonraker pode reiniciar a pedido do Mainsail
 ASVC=$PD/moonraker.asvc
-for s in klipper moonraker mksclient crowsnest; do
+for s in klipper moonraker sk1-tela crowsnest; do
     grep -qx "$s" $ASVC 2>/dev/null || echo "$s" >> $ASVC
 done
 chown $U:$U $ASVC
@@ -200,28 +169,13 @@ step "Katapult (ferramenta de gravação da toolhead)"
 clone $KATAPULT_REPO $H/katapult
 
 # ---------------------------------------------------------------------------
-if [ $WITH_SHAKETUNE = 1 ]; then
-    step "Shake&Tune (instalador oficial)"
-    clone $SHAKETUNE_REPO $H/klippain_shaketune
-    as_mks "$H/klippain_shaketune/install.sh"
-    # O link criado pelo instalador deixaria o Klipper "dirty"
-    grep -qx 'klippy/extras/shaketune' $H/klipper/.git/info/exclude || \
-        echo 'klippy/extras/shaketune' >> $H/klipper/.git/info/exclude
-    if [ ! -f $PD/config/sk1/shaketune.cfg ]; then
-        as_mks "printf '# Shake&Tune: diagnóstico de correias e ressonância (usa o ADXL345)\n[shaketune]\n' > $PD/config/sk1/shaketune.cfg"
-    fi
-    if ! grep -q '^\[include sk1/shaketune.cfg\]' $PD/config/printer.cfg; then
-        sed -i 's|^\[include sk1/monitoring.cfg\]|&\n[include sk1/shaketune.cfg]|' $PD/config/printer.cfg
-    fi
-fi
-
 # ---------------------------------------------------------------------------
 step "Mainsail + nginx"
 TMP=$(mktemp -d)
-curl -fsSL -o $TMP/mainsail.zip $MAINSAIL_ZIP
+curl -fsSL -o "$TMP/mainsail.zip" $MAINSAIL_ZIP
 rm -rf $H/mainsail && install -d -o $U -g $U $H/mainsail
-unzip -q $TMP/mainsail.zip -d $H/mainsail && chown -R $U:$U $H/mainsail
-rm -rf $TMP
+unzip -q "$TMP/mainsail.zip" -d $H/mainsail && chown -R $U:$U $H/mainsail
+rm -rf "$TMP"
 install -m 644 "$REPO/scripts/nginx-mainsail.conf" /etc/nginx/sites-available/mainsail
 ln -sfn /etc/nginx/sites-available/mainsail /etc/nginx/sites-enabled/mainsail
 rm -f /etc/nginx/sites-enabled/default
@@ -230,8 +184,14 @@ systemctl enable --now nginx
 systemctl reload nginx
 
 # ---------------------------------------------------------------------------
-step "Tela (mksclient)"
-"$REPO/mksclient/install-mksclient.sh"
+step "Tela (sk1-tela)"
+# Pillow: miniaturas dos G-codes na tela (JPG para a TJC)
+as_mks "$H/klippy-env/bin/pip install -q pillow"
+"$REPO/tela/cliente/instalar.sh"
+
+# ---------------------------------------------------------------------------
+step "Registros persistentes e watchdog"
+"$REPO/system/logs-watchdog.sh"
 
 # ---------------------------------------------------------------------------
 step "Ajustes do sistema"

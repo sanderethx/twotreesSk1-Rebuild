@@ -1,18 +1,19 @@
 # TwoTrees SK1 — sistema modernizado
 
 Tudo o que é preciso para reinstalar e manter a SK1 com Armbian (Debian 13),
-Klipper, Moonraker e Mainsail atuais, mantendo a tela original.
+Klipper, Moonraker e Mainsail atuais, com uma tela própria e aberta (sk1-tela).
+Só componentes nativos do Klipper/Moonraker ou de código aberto: nada fechado
+de fábrica e nenhuma extensão do Klipper fora do repositório oficial.
 
 | Pasta | Conteúdo |
 |---|---|
-| `klipper/extras/twotrees_compat.py` | Compatibilidade com a tela, **sem editar o Klipper** (substitui o patch de fábrica) |
 | `firmware/` | Configs versionadas dos firmwares e `build_fw.sh` |
-| `mksclient/` | Tela: binário original + bibliotecas antigas isoladas + serviço |
+| `tela/` | Tela nova: gerador das imagens (`assets.py`), projeto do editor, `sk1-tela.tft` e o cliente `cliente/sk1tela.py` (serviço `sk1-tela`) |
 | `config/` | `printer.cfg` dividido por assunto + `moonraker.conf` |
 | `system/` | Overlay da placa (tela, Wi-Fi AP6212, SPI), firmware do Wi-Fi, serviço de Wi-Fi do primeiro boot |
 | `scripts/` | `build_image.py` (imagem do cartão), `install.sh`, `harden.sh`, nginx do Mainsail |
 | `keys/` | Chave pública SSH autorizada no usuário `mks` |
-| `tests/` | Klipper em modo simulação com a configuração e o módulo |
+| `tests/` | Klipper em modo simulação com a configuração e as macros |
 | `docs/` | `instalacao.md`, `firmware.md`, `toolhead.md` |
 
 Começar por `docs/instalacao.md`.
@@ -27,9 +28,12 @@ Começar por `docs/instalacao.md`.
   `firmware/mainboard-stm32f401.config`.
 - **Toolhead** (T1 THR V1.0, RP2040, UART0 250000): Katapult + Klipper, flash
   `GENERIC_03H` com CLKDIV 4 (evita travamento no boot).
-- **Tela** (TJC 480x272 em `ttyS1`, 115200): `mksclient` original. Usa só 9
-  métodos estáveis do Moonraker; `/usr`, `/etc` e `/boot` ficam somente leitura
-  para ele (bloqueia instalação de `.deb` pelo pendrive).
+- **Tela** (TJC 480x272 em `ttyS1`): `sk1-tela`, programa aberto em Python
+  (Moonraker pelo socket unix, tela pela serial com imagens + xstr/xpic). O
+  `mksclient` de fábrica (fechado) foi retirado.
+- **Diagnóstico de vibração:** só o nativo do Klipper (`SHAPER_CALIBRATE`,
+  `TEST_RESONANCES` e `~/klipper/scripts/graph_accelerometer.py`). O Shake&Tune
+  foi retirado: o teste de correias dele derrubava a placa ("Timer too close").
 
 Análises que levaram a essas decisões: `../ANALISE_INICIAL.md`,
 `../ANALISE_MKSCLIENT.md`, `../LEVANTAMENTO_IMPRESSORA.md`.
