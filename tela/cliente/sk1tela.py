@@ -1345,8 +1345,12 @@ class App:
                 "pid_mesa": "PID_CALIBRATE HEATER=heater_bed TARGET=60\nSAVE_CONFIG"}
         if n == "zoffset":
             if self.confirma(n):
-                self.gcode("G28\nPROBE_CALIBRATE")     # a página do assistente abre sozinha
-                self.aviso = ("fazendo home e medindo…", time.time() + 30)
+                # calibra nas condições da impressão: o sensor da mesa (indutivo) muda a
+                # altura de disparo com a temperatura; medido com a mesa fria, o bico
+                # ficava ~0,6 mm alto na impressão. A página do assistente abre sozinha.
+                self.gcode("M140 S60\nM104 S150\nM190 S60\nM109 S150\nG28\nPROBE_CALIBRATE")
+                self.aviso = ("Aquecendo a mesa (60°) e o bico (150°), depois home e medição…",
+                              time.time() + 240)
         elif n in cmds and self.confirma(n):
             self.gcode(cmds[n])
             self.aviso = ("executando…", time.time() + 5)
