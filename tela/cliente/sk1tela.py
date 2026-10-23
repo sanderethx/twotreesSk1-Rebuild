@@ -42,6 +42,7 @@ STATUS = {  # rótulo, cor (nome em layout["cores"])
 }
 WPA = "/usr/sbin/wpa_cli"            # /usr/sbin não está no PATH do usuário mks
 MATERIAIS = (("PLA", 200, 60), ("PETG", 240, 80), ("ABS", 250, 100))
+MATERIAL_SEM_USO = 300   # s: aquecimento da página Filamento desliga sozinho sem uso
 TECLAS = {"abc": ("qwertyuiop", "asdfghjkl", "zxcvbnm"),
           "123": ("1234567890", "@#$%&*-+=", "!?_.,:/")}
 MACROS_OCULTAS = {"G29", "G31", "G32", "M701", "M702", "RUN_SHELL_COMMAND", "RESUME_INTERRUPTED",
@@ -282,7 +283,8 @@ class App:
         self.cache, self.sel, self.apertado = {}, set(), None
         self.rola = {}                  # slot -> letreiro do texto que não cabe (rolar())
         self.toque_ini = None
-        self.passo_z, self.passo_mov, self.material = 0.025, 10, 1
+        self.passo_z, self.passo_mov = 0.025, 10
+        self.material, self.mat_uso = None, 0.0    # material aquecido pela página Filamento
         self.passo_cal = 0.05
         self.ep_vis, self.ep_quer, self.jpg_cache = set(), {}, {}
         self.arquivos, self.meta, self.off_arq = [], {}, 0
@@ -904,7 +906,12 @@ class App:
         self.barra("bico_barra", cur / alvo if alvo else 0)
         self.texto("sensor_txt", "Sensor: ligado" if s.get("enabled") else "Sensor: desligado",
                    "ok" if s.get("enabled") else "apagado")
-        self.seleciona([f"material{self.material}"])
+        # aquecimento escolhido aqui foi mudado por fora (Temperaturas, Mainsail, macro):
+        # a página deixa de considerar o material ativo
+        if self.material is not None and abs(alvo - MATERIAIS[self.material][1]) > 0.5 \
+                and time.time() - self.mat_uso > 3:      # 3 s: o Klipper ainda não informou o alvo novo
+            self.material = None
+        self.seleciona([f"material{self.material}"] if self.material is not None else [])
 
     def p_calibracao(self):
         self.texto("info", *self.info(self.pilula()[0][2:]))
@@ -1366,14 +1373,31 @@ class App:
             self.gcode("M84")
 
     def a_filamento(self, n):
-        temp = MATERIAIS[self.material][1]
+        if self.estado() == "printing" and n != "sensor":
+            # trocar a temperatura no meio da impressão estraga a peça; pausada pode
+            self.aviso = ("Indisponível durante a impressão (pause antes)", time.time() + 4)
+            return
         if n.startswith("material"):
-            self.material = int(n[-1])
-            self.gcode(f"SET_HEATER_TEMPERATURE HEATER=extruder TARGET={MATERIAIS[self.material][1]}")
-        elif n == "carregar":
-            self.gcode(f"LOAD_MATERIAL TEMP={temp}")
+            k = int(n[-1])
+            if self.material == k:               # ativo: 1 toque cancela
+                self.gcode("SET_HEATER_TEMPERATURE HEATER=extruder TARGET=0")
+                self.material = None
+                self.aviso = ("Aquecimento cancelado", time.time() + 3)
+            elif self.confirma(n):               # inativo: 2 toques ativam
+                self.material, self.mat_uso = k, time.time()
+                nome, temp, _ = MATERIAIS[k]
+                self.gcode(f"SET_HEATER_TEMPERATURE HEATER=extruder TARGET={temp}")
+                self.aviso = (f"Aquecendo para {nome} ({temp}°)", time.time() + 3)
+            return
+        if n in ("carregar", "descarregar") and self.material is None:
+            self.aviso = ("Escolha o material antes (dois toques)", time.time() + 4)
+            return
+        if self.material is not None:
+            self.mat_uso = time.time()
+        if n == "carregar":
+            self.gcode(f"LOAD_MATERIAL TEMP={MATERIAIS[self.material][1]}")
         elif n == "descarregar":
-            self.gcode(f"UNLOAD_MATERIAL TEMP={temp}")
+            self.gcode(f"UNLOAD_MATERIAL TEMP={MATERIAIS[self.material][1]}")
         elif n.startswith("extrudar"):
             mm = (-10, -1, 1, 10)[int(n[-1])]
             self.gcode(f"SAVE_GCODE_STATE NAME=sk1tela\nM83\nG1 E{mm} F300\nRESTORE_GCODE_STATE NAME=sk1tela")
@@ -1546,6 +1570,13 @@ class App:
             # textos), ela se recupera sem ninguém tocar
             if n % 15 == 0 and not self.toque_ini and self.pagina not in (None, "splash"):
                 self.refaz()
+            # aquecimento ligado pela página Filamento e esquecido: desliga em 5 min sem uso
+            if self.material is not None and not self.imprimindo() \
+                    and time.time() - self.mat_uso > MATERIAL_SEM_USO:
+                self.gcode("SET_HEATER_TEMPERATURE HEATER=extruder TARGET=0")
+                self.material = None
+                self.aviso = ("Bico desligado (5 min sem uso)", time.time() + 8)
+                log.info("filamento: bico desligado por falta de uso")
             # tela apaga após 10 min sem toque (fora de impressão); o 1º toque só acende
             if not self.apagada and not self.imprimindo() and time.time() - self.ultimo_toque > 600:
                 self.apagada = True
