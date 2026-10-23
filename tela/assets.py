@@ -379,8 +379,8 @@ def filamento(p):
     p.t("bico", 50, 52, 170, 24, 2, TEXT, "esq", "238° / 240°")
     p.barra("bico_barra", 50, 82, 160, 5, HOT, .97)
     p.chips("material", 230, 46, 232, ("PLA 200°", "PETG 240°", "ABS 250°"), 1, h=34)
-    for x, n, ic, lab, sub in ((8, "carregar", "spool", "Carregar", "Aquece, empurra 40 mm e purga"),
-                               (244, "descarregar", "back", "Descarregar", "Aquece, purga e recolhe 40 mm")):
+    for x, n, ic, lab, sub in ((8, "carregar", "spool", "Carregar", "Aquece, empurra 15 mm e purga"),
+                               (244, "descarregar", "back", "Descarregar", "Aquece, purga e recolhe 70 mm")):
         p.b(n, x, 104, 228, 98)
         p.icone(ic, x + 34, 153, 30, A)
         p.label(x + 66, 146, lab, "b", 17, anchor="ls")
