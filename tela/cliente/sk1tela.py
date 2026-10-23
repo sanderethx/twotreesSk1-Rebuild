@@ -31,6 +31,7 @@ TW_CAB = bytes.fromhex("3aa1bb447ffffe")      # cabeçalho dos pacotes do twfile
 LIVRE = re.compile(r"^(ip|arquivo|nome\d?|senha|titulo|modo_txt|t\d\d|klipper|moonraker|mainsail)$")
 GCODES = os.path.expanduser("~/printer_data/gcodes")
 ESTADO = os.path.expanduser("~/printer_data/sk1-tela.json")   # ajuste de Z ainda não salvo
+LETREIRO_PAUSA, LETREIRO_PASSO, LETREIRO_TICK = 1.5, 0.2, 0.125   # textos que não cabem (s)
 FUNDO_MINI = {"ep0": (20, 22, 27), "ep1": (14, 16, 20)}   # cor em volta da miniatura; as demais: (26, 29, 35)
 log = logging.getLogger("sk1tela")
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -279,6 +280,7 @@ class App:
         self.st = {}                    # estado do Klipper (objetos assinados)
         self.pagina, self.pilha = None, []
         self.cache, self.sel, self.apertado = {}, set(), None
+        self.rola = {}                  # slot -> letreiro do texto que não cabe (rolar())
         self.toque_ini = None
         self.passo_z, self.passo_mov, self.material = 0.025, 10, 1
         self.passo_cal = 0.05
@@ -313,7 +315,7 @@ class App:
             self.tela.cmd(f"vis {comp},0")
         self.ep_vis, self.ep_quer = set(), {}
         log.info("página %s", nome)
-        self.pagina, self.cache, self.apertado = nome, {}, None
+        self.pagina, self.cache, self.apertado, self.rola = nome, {}, None, {}
         p = self.pg()
         # fundo pela própria page0: quando a tela redesenha a página sozinha (vis de
         # componente), ela usa este fundo, e não a abertura
@@ -424,13 +426,6 @@ class App:
         w = self.lay["fontes"][str(f)]["larguras"]
         return sum(w.get(c, w.get("?", 8)) for c in txt)
 
-    def cabe(self, f, txt, w):
-        if self.largura(f, txt) <= w:
-            return txt
-        while txt and self.largura(f, txt + "…") > w:
-            txt = txt[:-1]
-        return txt + "…"
-
     def texto(self, n, txt, cor=None):
         t = next((t for t in self.pg()["textos"] if t["n"] == n), None)
         if not t:
@@ -438,17 +433,68 @@ class App:
         txt = str(txt)
         if not LIVRE.match(n):               # textos da tela começam com maiúscula
             txt = txt[:1].upper() + txt[1:]
-        txt = self.cabe(t["f"], str(txt), t["w"])
         cor = self.cores[cor] if isinstance(cor, str) else (cor if cor is not None else t["cor"])
         chave = ("t", n)
         if self.cache.get(chave) == (txt, cor):
             return
         self.cache[chave] = (txt, cor)
+        r = self.rola.get(n)
+        if self.largura(t["f"], txt) <= t["w"]:
+            self.rola.pop(n, None)
+            self.xstr(t, txt, cor)
+        elif r and (r["txt"], r["cor"]) == (txt, cor):
+            self.xstr(t, self.janela(t, txt, r["i"]), cor, 0)   # cache limpo: refaz onde parou
+        else:                                # não cabe: letreiro (rolar() avança a janela)
+            self.rola[n] = {"txt": txt, "cor": cor, "i": 0, "prox": time.time() + LETREIRO_PAUSA}
+            self.xstr(t, self.janela(t, txt, 0), cor, 0)
+
+    def xstr(self, t, txt, cor, al=None):
         p = self.pg()
         img = p["press"] if t["botao"] and (t["botao"] in self.sel or t["botao"] == self.apertado) else p["fundo"]
-        al = {"esq": 0, "centro": 1, "dir": 2}[t["al"]]
+        if al is None:
+            al = {"esq": 0, "centro": 1, "dir": 2}[t["al"]]
         esc = txt.replace("\\", "\\\\").replace('"', '\\"')
         self.tela.cmd(f'xstr {t["x"]},{t["y"]},{t["w"]},{t["h"]},{t["f"]},{cor},{img},{al},1,0,"{esc}"')
+
+    def janela(self, t, txt, i):
+        """Maior trecho de txt a partir do caractere i que cabe no slot."""
+        j = i
+        while j < len(txt) and self.largura(t["f"], txt[i:j + 1]) <= t["w"]:
+            j += 1
+        return txt[i:j]
+
+    async def rolar(self):
+        """Letreiro dos textos que não cabem: início parado, desliza 1 caractere por passo até
+        mostrar o fim, para e volta ao começo. Um slot por vez, no máximo 1/LETREIRO_TICK
+        comandos por segundo somando todos; parado durante twfile, toque e tela apagada."""
+        while True:
+            await asyncio.sleep(LETREIRO_TICK)
+            if self.tela.tw is not None or self.toque_ini or self.apagada or not self.rola:
+                continue
+            try:
+                self._rola_um()
+            except Exception:
+                log.exception("letreiro")
+                self.rola = {}
+
+    def _rola_um(self):
+        """Avança o letreiro que está esperando há mais tempo (um xstr no máximo)."""
+        agora = time.time()
+        n, r = min(self.rola.items(), key=lambda kv: kv[1]["prox"])
+        if r["prox"] > agora:
+            return
+        t = next((t for t in self.pg()["textos"] if t["n"] == n), None)
+        if not t or self.cache.get(("t", n)) != (r["txt"], r["cor"]):
+            r["prox"] = agora + LETREIRO_PASSO   # slot apagado/escondido: espera o desenho refazer
+            return
+        txt = r["txt"]
+        if self.largura(t["f"], txt[r["i"]:]) <= t["w"]:
+            r["i"], r["prox"] = 0, agora + LETREIRO_PAUSA    # pausa no fim acabou: começo
+        else:
+            r["i"] += 1
+            fim = self.largura(t["f"], txt[r["i"]:]) <= t["w"]
+            r["prox"] = agora + (LETREIRO_PAUSA if fim else LETREIRO_PASSO)
+        self.xstr(t, self.janela(t, txt, r["i"]), r["cor"], 0)
 
     def barra(self, n, frac, pos=None):
         b = next((b for b in self.pg()["barras"] if b["n"] == n), None)
@@ -483,6 +529,7 @@ class App:
             for t in self.pg()["textos"]:
                 if t["botao"] == n:
                     self.cache[("t", t["n"])] = ("", None)
+                    self.rola.pop(t["n"], None)
 
     def mostra_linha(self, n):
         if self.cache.pop(("x", n), None):
@@ -1526,7 +1573,7 @@ class App:
         self.st["webhooks"] = {"state": "startup"}
         self.mostra("splash", empilha=False)      # mesma imagem que a tela mostra ao ligar
         await self.reconecta()
-        await asyncio.gather(self.redesenho(), self.relogio())
+        await asyncio.gather(self.redesenho(), self.relogio(), self.rolar())
 
 
 def main():
