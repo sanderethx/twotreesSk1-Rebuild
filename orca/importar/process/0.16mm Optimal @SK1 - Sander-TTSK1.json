@@ -1,0 +1,23 @@
+{
+    "brim_type": "no_brim",
+    "default_acceleration": "8000",
+    "elefant_foot_compensation": "0.1",
+    "exclude_object": "1",
+    "from": "User",
+    "gcode_label_objects": "1",
+    "inherits": "0.16mm Optimal @SK1",
+    "name": "0.16mm Optimal @SK1 - Sander-TTSK1",
+    "print_extruder_id": [
+        "1"
+    ],
+    "print_extruder_variant": [
+        "Direct Drive Standard"
+    ],
+    "print_settings_id": "0.16mm Optimal @SK1 - Sander-TTSK1",
+    "seam_slope_type": "external",
+    "travel_acceleration": "8000",
+    "travel_speed": "400",
+    "type": "process",
+    "version": "2.3.2.51",
+    "wall_generator": "arachne"
+}

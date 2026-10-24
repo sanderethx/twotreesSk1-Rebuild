@@ -1,0 +1,31 @@
+{
+    "activate_air_filtration": [
+        "0"
+    ],
+    "additional_cooling_fan_speed": [
+        "20"
+    ],
+    "compatible_printers": [
+        "TwoTrees SK1 0.4 - Sander-TTSK1"
+    ],
+    "default_filament_colour": [
+        "#FFFFFF"
+    ],
+    "filament_cost": [
+        "118"
+    ],
+    "filament_extruder_variant": [
+        "Direct Drive Standard"
+    ],
+    "filament_settings_id": [
+        "Elegoo Rapid PETG - Sander-TTSK1"
+    ],
+    "filament_vendor": [
+        "Elegoo"
+    ],
+    "from": "User",
+    "inherits": "Elegoo Rapid PETG @System",
+    "name": "Elegoo Rapid PETG - Sander-TTSK1",
+    "type": "filament",
+    "version": "2.3.2.51"
+}

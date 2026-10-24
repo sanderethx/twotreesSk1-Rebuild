@@ -6,7 +6,8 @@ filamentos do Orca) e só guarda o que muda: limites da impressora (400 mm/s,
 8000 mm/s²), G-codes das macros (START_PRINT/END_PRINT/M600) e ajustes por
 material. Feche o OrcaSlicer antes de rodar.
 
-Uso: gera_perfis.py PASTA_USUARIO_ORCA   (…/AppData/Roaming/OrcaSlicer/user/<id>)
+Uso: gera_perfis.py --importar PASTA   (arquivos para Arquivo → Importar → Importar configurações)
+     gera_perfis.py PASTA_USUARIO_ORCA   (…/OrcaSlicer/user/<id>; só com a sincronização da nuvem desligada)
 """
 import json
 import os
@@ -69,9 +70,16 @@ PROCESSO_COMUM = dict(EXTRUSORA, **{
     "exclude_object": "1",                    # EXCLUDE_OBJECT_DEFINE (purga e malha adaptativas)
     "gcode_label_objects": "1",
     "brim_type": "no_brim",
+    "elefant_foot_compensation": "0.1",       # base da 1ª camada sem "pé de elefante"
 })
+# perfis de qualidade: Arachne (larguras variáveis) e costura "scarf" nas paredes externas
+QUALIDADE = {"wall_generator": "arachne", "seam_slope_type": "external"}
 PROCESSO_EXTRA = {
     "0.24mm HSpeed @SK1": {"outer_wall_acceleration": "5000"},   # sistema: 0 (= sem limite)
+    "0.08mm Extra Fine @SK1": QUALIDADE,
+    "0.12mm Fine @SK1": QUALIDADE,
+    "0.16mm Optimal @SK1": QUALIDADE,
+    "0.20mm Quality @SK1": QUALIDADE,
 }
 
 PLACAS = ("cool_plate_temp", "eng_plate_temp", "hot_plate_temp", "textured_plate_temp",
@@ -120,6 +128,7 @@ FILAMENTOS = {
         "activate_air_filtration": ["1"],            # filtro ligado durante a impressão
         "during_print_exhaust_fan_speed": ["70"],
         "complete_print_exhaust_fan_speed": ["70"],
+        "filament_shrink": ["99.4%"],               # ABS encolhe ~0,6% ao esfriar
         "default_filament_colour": ["#FFFF00"],
     })),
 }
@@ -128,8 +137,13 @@ FILAMENTOS = {
 def grava(pasta, nome, dados, base_id, user_id):
     os.makedirs(pasta, exist_ok=True)
     caminho = os.path.join(pasta, nome)
+    if user_id is None:                        # modo importação: só o .json, com o tipo
+        dados = dict(dados, type=os.path.basename(pasta))
     with open(caminho + ".json", "w", encoding="utf-8") as fh:
         json.dump(dados, fh, ensure_ascii=False, indent=4, sort_keys=True)
+    if user_id is None:
+        print("criado:", nome)
+        return
     with open(caminho + ".info", "w", encoding="utf-8") as fh:
         fh.write(f"sync_info = \nuser_id = {user_id}\nsetting_id = {uuid.uuid4()}\n"
                  f"base_id = {base_id}\nupdated_time = {int(time.time())}\n")
@@ -137,8 +151,11 @@ def grava(pasta, nome, dados, base_id, user_id):
 
 
 def main():
-    raiz = sys.argv[1]
-    user_id = os.path.basename(os.path.normpath(raiz))
+    if sys.argv[1] == "--importar":
+        raiz, user_id = sys.argv[2], None
+    else:
+        raiz = sys.argv[1]
+        user_id = os.path.basename(os.path.normpath(raiz))
     grava(os.path.join(raiz, "machine"), MAQUINA,
           dict(MAQUINA_JSON, name=MAQUINA, **{"from": "User", "version": VERSAO}),
           "oYYnPwOmTTN2p6y2", user_id)

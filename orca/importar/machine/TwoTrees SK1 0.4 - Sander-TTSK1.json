@@ -1,0 +1,56 @@
+{
+    "auxiliary_fan": "1",
+    "before_layer_change_gcode": ";BEFORE_LAYER_CHANGE\n;[layer_z]",
+    "change_filament_gcode": "M600",
+    "default_print_profile": "0.20mm Standard @SK1 - Sander-TTSK1",
+    "from": "User",
+    "host_type": "moonraker",
+    "inherits": "TwoTrees SK1 0.4 nozzle",
+    "layer_change_gcode": "SET_PRINT_STATS_INFO CURRENT_LAYER={layer_num + 1}\n;AFTER_LAYER_CHANGE\n;[layer_z]",
+    "machine_end_gcode": "END_PRINT",
+    "machine_max_acceleration_extruding": [
+        "8000",
+        "1250"
+    ],
+    "machine_max_acceleration_retracting": [
+        "8000",
+        "1250"
+    ],
+    "machine_max_acceleration_travel": [
+        "8000",
+        "1250"
+    ],
+    "machine_max_acceleration_x": [
+        "8000",
+        "1000"
+    ],
+    "machine_max_acceleration_y": [
+        "8000",
+        "1000"
+    ],
+    "machine_max_speed_x": [
+        "400",
+        "200"
+    ],
+    "machine_max_speed_y": [
+        "400",
+        "200"
+    ],
+    "machine_pause_gcode": "PAUSE",
+    "machine_start_gcode": "SET_PRINT_STATS_INFO TOTAL_LAYER_COUNT={total_layer_count}\nSTART_PRINT BED={bed_temperature_initial_layer_single} EXTRUDER={nozzle_temperature_initial_layer[0]} MATERIAL={filament_type[0]}",
+    "name": "TwoTrees SK1 0.4 - Sander-TTSK1",
+    "print_host": "192.168.1.100",
+    "printer_extruder_id": [
+        "1"
+    ],
+    "printer_extruder_variant": [
+        "Direct Drive Standard"
+    ],
+    "printer_settings_id": "TwoTrees SK1 0.4 - Sander-TTSK1",
+    "support_air_filtration": "1",
+    "type": "machine",
+    "version": "2.3.2.51",
+    "z_hop": [
+        "0.3"
+    ]
+}
