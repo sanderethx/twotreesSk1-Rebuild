@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""Gera os perfis do OrcaSlicer da TwoTrees SK1 ("- Sander-TTSK1").
+
+Cada perfil herda do perfil de sistema da TwoTrees (ou da biblioteca de
+filamentos do Orca) e só guarda o que muda: limites da impressora (400 mm/s,
+8000 mm/s²), G-codes das macros (START_PRINT/END_PRINT/M600) e ajustes por
+material. Feche o OrcaSlicer antes de rodar.
+
+Uso: gera_perfis.py PASTA_USUARIO_ORCA   (…/AppData/Roaming/OrcaSlicer/user/<id>)
+"""
+import json
+import os
+import sys
+import time
+import uuid
+
+SUFIXO = " - Sander-TTSK1"
+VERSAO = "2.3.2.51"
+MAQUINA = "TwoTrees SK1 0.4" + SUFIXO
+EXTRUSORA = {"print_extruder_id": ["1"], "print_extruder_variant": ["Direct Drive Standard"]}
+
+# perfis de sistema: nome -> setting_id (base_id no .info)
+PROCESSOS = {
+    "0.08mm Extra Fine @SK1": "e67blfdblJpU4mPC",
+    "0.12mm Fine @SK1": "XAitwEqNgKkN3h6e",
+    "0.16mm Optimal @SK1": "16Msz8goqH2Q8nVo",
+    "0.20mm Quality @SK1": "p2c8ePTvQGBCzOKY",
+    "0.20mm Standard @SK1": "6GMPTKxYdUYCknMo",
+    "0.24mm Draft @SK1": "7FnZjrt1ElRBxo08",
+    "0.24mm HSpeed @SK1": "5HcSLSgKd1ARPpfP",
+    "0.28mm Extra Draft @SK1": "QA20KPjLCAJHPgbJ",
+}
+
+MAQUINA_JSON = {
+    "inherits": "TwoTrees SK1 0.4 nozzle",
+    "printer_settings_id": MAQUINA,
+    "host_type": "moonraker",
+    "print_host": "192.168.1.100",
+    "printer_extruder_id": ["1"],
+    "printer_extruder_variant": ["Direct Drive Standard"],
+    "default_print_profile": "0.20mm Standard @SK1" + SUFIXO,
+    "machine_start_gcode": (
+        "SET_PRINT_STATS_INFO TOTAL_LAYER_COUNT={total_layer_count}\n"
+        "START_PRINT BED={bed_temperature_initial_layer_single} "
+        "EXTRUDER={nozzle_temperature_initial_layer[0]} MATERIAL={filament_type[0]}"),
+    "machine_end_gcode": "END_PRINT",
+    "before_layer_change_gcode": ";BEFORE_LAYER_CHANGE\n;[layer_z]",
+    "layer_change_gcode": "SET_PRINT_STATS_INFO CURRENT_LAYER={layer_num + 1}\n;AFTER_LAYER_CHANGE\n;[layer_z]",
+    "machine_pause_gcode": "PAUSE",
+    "change_filament_gcode": "M600",          # troca de cor: pausa + descarrega (macro M600)
+    # limites reais do Klipper (sk1/motion.cfg): sem isso a estimativa de tempo erra
+    "machine_max_speed_x": ["400", "200"],
+    "machine_max_speed_y": ["400", "200"],
+    "machine_max_acceleration_x": ["8000", "1000"],
+    "machine_max_acceleration_y": ["8000", "1000"],
+    "machine_max_acceleration_extruding": ["8000", "1250"],
+    "machine_max_acceleration_retracting": ["8000", "1250"],
+    "machine_max_acceleration_travel": ["8000", "1250"],
+    "auxiliary_fan": "1",                     # M106 P2 -> Side_fan
+    "support_air_filtration": "1",            # M106 P3 -> Filter_fan
+    "z_hop": ["0.3"],
+}
+
+# ajustes comuns a todos os processos (limites da impressora + objetos)
+PROCESSO_COMUM = dict(EXTRUSORA, **{
+    "default_acceleration": "8000",
+    "travel_acceleration": "8000",
+    "travel_speed": "400",
+    "exclude_object": "1",                    # EXCLUDE_OBJECT_DEFINE (purga e malha adaptativas)
+    "gcode_label_objects": "1",
+    "brim_type": "no_brim",
+})
+PROCESSO_EXTRA = {
+    "0.24mm HSpeed @SK1": {"outer_wall_acceleration": "5000"},   # sistema: 0 (= sem limite)
+}
+
+PLACAS = ("cool_plate_temp", "eng_plate_temp", "hot_plate_temp", "textured_plate_temp",
+          "supertack_plate_temp", "textured_cool_plate_temp")
+
+
+def placas(temp, inicial=None):
+    d = {}
+    for k in PLACAS:
+        d[k] = [str(temp)]
+        d[k + "_initial_layer"] = [str(inicial if inicial is not None else temp)]
+    return d
+
+
+FILAMENTOS = {
+    "Elegoo PLA Plus": ("Generic PLA @System", "RcBNzytWgwRrwXXz", dict(placas(55), **{
+        "filament_vendor": ["Elegoo"],
+        "filament_type": ["PLA"],
+        "filament_density": ["1.24"],
+        "filament_flow_ratio": ["0.98"],
+        "filament_cost": ["100"],
+        "filament_max_volumetric_speed": ["16"],
+        "nozzle_temperature": ["220"],
+        "nozzle_temperature_initial_layer": ["230"],
+        "nozzle_temperature_range_low": ["200"],
+        "nozzle_temperature_range_high": ["230"],
+        "additional_cooling_fan_speed": ["70"],      # ventoinha lateral
+        "activate_air_filtration": ["0"],
+        "default_filament_colour": ["#FFFFFF"],
+    })),
+    "Elegoo Rapid PETG": ("Elegoo Rapid PETG @System", "uUQSVOvP8tAaDqvB", {
+        "filament_vendor": ["Elegoo"],
+        "filament_cost": ["118"],
+        "additional_cooling_fan_speed": ["20"],      # PETG: pouco vento (adesão entre camadas)
+        "activate_air_filtration": ["0"],
+        "default_filament_colour": ["#FFFFFF"],
+    }),
+    "ABS Voolt3d": ("Generic ABS @System", "W0LP8Ah5MHMzogvV", dict(placas(100), **{
+        # mesa da SK1 limitada a 102 °C no Klipper (heater_bed max_temp): nada acima de 100
+        "filament_vendor": ["VOOLT3D"],
+        "nozzle_temperature": ["220"],
+        "nozzle_temperature_initial_layer": ["230"],
+        "close_fan_the_first_x_layers": ["200"],
+        "reduce_fan_stop_start_freq": ["0"],
+        "additional_cooling_fan_speed": ["0"],
+        "activate_air_filtration": ["1"],            # filtro ligado durante a impressão
+        "during_print_exhaust_fan_speed": ["70"],
+        "complete_print_exhaust_fan_speed": ["70"],
+        "default_filament_colour": ["#FFFF00"],
+    })),
+}
+
+
+def grava(pasta, nome, dados, base_id, user_id):
+    os.makedirs(pasta, exist_ok=True)
+    caminho = os.path.join(pasta, nome)
+    with open(caminho + ".json", "w", encoding="utf-8") as fh:
+        json.dump(dados, fh, ensure_ascii=False, indent=4, sort_keys=True)
+    with open(caminho + ".info", "w", encoding="utf-8") as fh:
+        fh.write(f"sync_info = \nuser_id = {user_id}\nsetting_id = {uuid.uuid4()}\n"
+                 f"base_id = {base_id}\nupdated_time = {int(time.time())}\n")
+    print("criado:", nome)
+
+
+def main():
+    raiz = sys.argv[1]
+    user_id = os.path.basename(os.path.normpath(raiz))
+    grava(os.path.join(raiz, "machine"), MAQUINA,
+          dict(MAQUINA_JSON, name=MAQUINA, **{"from": "User", "version": VERSAO}),
+          "oYYnPwOmTTN2p6y2", user_id)
+    for base, sid in PROCESSOS.items():
+        nome = base + SUFIXO
+        dados = dict(PROCESSO_COMUM, **PROCESSO_EXTRA.get(base, {}))
+        dados.update({"name": nome, "inherits": base, "print_settings_id": nome,
+                      "from": "User", "version": VERSAO})
+        grava(os.path.join(raiz, "process"), nome, dados, sid, user_id)
+    for nome_base, (pai, sid, ajustes) in FILAMENTOS.items():
+        nome = nome_base + SUFIXO
+        dados = dict(ajustes)
+        dados.update({"name": nome, "inherits": pai, "filament_settings_id": [nome],
+                      "compatible_printers": [MAQUINA],
+                      "filament_extruder_variant": ["Direct Drive Standard"],
+                      "from": "User", "version": VERSAO})
+        grava(os.path.join(raiz, "filament"), nome, dados, sid, user_id)
+
+
+if __name__ == "__main__":
+    main()
