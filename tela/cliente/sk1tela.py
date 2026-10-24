@@ -285,6 +285,7 @@ class App:
         self.toque_ini = None
         self.passo_z, self.passo_mov = 0.025, 10
         self.material, self.mat_uso = None, 0.0    # material aquecido pela página Filamento
+        self.z_hist = []                              # (tempo, Z) para calcular a camada
         self.passo_cal = 0.05
         self.ep_vis, self.ep_quer, self.jpg_cache = set(), {}, {}
         self.arquivos, self.meta, self.off_arq = [], {}, 0
@@ -780,7 +781,7 @@ class App:
         self.texto("restante", duracao(rest) if rest else "—")
         self.texto("restante_sub", "fim " + time.strftime("%H:%M", time.localtime(time.time() + rest)) if rest else "")
         info = ps.get("info") or {}
-        cl, tl = info.get("current_layer"), info.get("total_layer") or md.get("layer_count")
+        cl, tl = self.camada()
         self.texto("camada", f"{cl or 0}/{tl}" if tl else "—")
         z = (self.o("gcode_move").get("gcode_position") or [0, 0, 0])[2]
         self.texto("camada_sub", f"Z {num(z, 2)} mm")
@@ -797,6 +798,26 @@ class App:
             self.cache[("pausa",)] = self.pausado()
             self.pinta_botao("pausar", "normal")
         self.seleciona(["luz"] if self.o("output_pin caselight").get("value") else [])
+
+    def camada(self):
+        """(camada atual, total). Sem SET_PRINT_STATS_INFO no G-code o Klipper não
+        sabe a camada: calcula pela altura Z e pela altura de camada do arquivo,
+        usando o menor Z dos últimos 4 s (ignora os z-hops dos deslocamentos)."""
+        info = self.o("print_stats").get("info") or {}
+        md = self.meta.get(self.o("print_stats").get("filename", ""), {}) or {}
+        tl = info.get("total_layer") or md.get("layer_count")
+        cl = info.get("current_layer")
+        lh = md.get("layer_height")
+        if cl is None and lh and self.imprimindo():
+            agora = time.time()
+            z = (self.o("gcode_move").get("gcode_position") or [0, 0, 0])[2]
+            self.z_hist = [(t, v) for t, v in self.z_hist if agora - t < 4] + [(agora, z)]
+            zmin = min(v for _, v in self.z_hist)
+            fl = md.get("first_layer_height") or lh
+            cl = 1 + max(0, round((zmin - fl) / lh))
+            if tl:
+                cl = min(cl, tl)
+        return cl, tl
 
     async def carrega_meta(self, nome):
         try:
@@ -865,7 +886,8 @@ class App:
     def p_ajustes(self):
         info = self.o("print_stats").get("info") or {}
         rot = STATUS.get(self.estado(), ("Pronta",))[0]
-        cam = f"  ·  camada {info.get('current_layer')}/{info.get('total_layer')}" if info.get("total_layer") else ""
+        cl, tl = self.camada()
+        cam = f"  ·  camada {cl}/{tl}" if tl and cl else ""
         self.texto("info", *self.info(rot + cam))
         gm = self.o("gcode_move")
         z = (gm.get("homing_origin") or [0, 0, 0])[2]
@@ -1104,7 +1126,7 @@ class App:
         self.texto("linha1", "O cabeçote vai para o fundo e o aquecimento desliga.")
 
     def p_alerta_filamento(self):
-        cl = (self.o("print_stats").get("info") or {}).get("current_layer")
+        cl = self.camada()[0]
         self.texto("linha0", f"A impressão foi pausada na camada {cl}." if cl else "A impressão foi pausada.")
         self.texto("linha1", "Troque o filamento e toque em Retomar.")
 
