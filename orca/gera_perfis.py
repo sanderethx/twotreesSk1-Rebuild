@@ -99,7 +99,7 @@ FILAMENTOS = {
         "filament_vendor": ["Elegoo"],
         "filament_type": ["PLA"],
         "filament_density": ["1.24"],
-        "filament_flow_ratio": ["0.98"],
+        "filament_flow_ratio": ["1.03"],          # calibrado: YOLO +0,05 e Passo 1 +5 (2026-10-25)
         "filament_cost": ["100"],
         "filament_max_volumetric_speed": ["16"],
         "nozzle_temperature": ["220"],
