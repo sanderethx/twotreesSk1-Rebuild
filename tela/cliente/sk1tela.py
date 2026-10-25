@@ -118,19 +118,21 @@ class Tela:
         self.fila = queue.Queue()
         self.s = None
         self.tw = None
-        self.ultima_resposta = time.time()
+        self.trava = threading.Lock()        # abre() não fecha a porta no meio de uma escrita
+        self.ultima_resposta = time.monotonic()
         threading.Thread(target=self._escritor, daemon=True).start()
 
     def abre(self):
-        if self.s:
-            self.s.close()
-        self.s = serial.Serial(self.port, 9600, timeout=0.05)
-        # o projeto inicia a 9600; "baud=" vale até a tela desligar
-        self.s.write(END + b"baud=115200" + END)
-        self.s.flush()
-        time.sleep(0.6)
-        self.s.baudrate = 115200
-        self.s.reset_input_buffer()
+        with self.trava:
+            if self.s:
+                self.s.close()
+            self.s = serial.Serial(self.port, 9600, timeout=0.05)
+            # o projeto inicia a 9600; "baud=" vale até a tela desligar
+            self.s.write(END + b"baud=115200" + END)
+            self.s.flush()
+            time.sleep(0.6)
+            self.s.baudrate = 115200
+            self.s.reset_input_buffer()
         for c in ("bkcmd=2", "sendxy=1", "thup=1", "dim=100"):
             self.cmd(c)
         threading.Thread(target=self._leitor, args=(self.s,), daemon=True).start()
@@ -146,19 +148,20 @@ class Tela:
         while True:
             dado = self.fila.get()
             try:
-                if callable(dado):
-                    dado()
-                elif self.s:
-                    self.s.write(dado)
-            except serial.SerialException as e:
-                log.warning("serial: %s", e)
+                with self.trava:
+                    if callable(dado):
+                        dado()
+                    elif self.s:
+                        self.s.write(dado)
+            except Exception as e:           # nunca deixar a thread morrer: a tela congelaria
+                log.warning("serial: %r", e)
                 time.sleep(1)
 
     def _espera(self, q, cond, timeout):
-        buf, fim = b"", time.time() + timeout
-        while time.time() < fim and not cond(buf):
+        buf, fim = b"", time.monotonic() + timeout
+        while time.monotonic() < fim and not cond(buf):
             try:
-                buf += q.get(timeout=max(0.01, fim - time.time()))
+                buf += q.get(timeout=max(0.01, fim - time.monotonic()))
             except queue.Empty:
                 break
         return buf
@@ -220,7 +223,7 @@ class Tela:
             while END in buf:
                 msg, buf = buf.split(END, 1)
                 if msg:
-                    self.ultima_resposta = time.time()
+                    self.ultima_resposta = time.monotonic()
                     self.loop.call_soon_threadsafe(self.on_msg, msg)
 
 
@@ -295,7 +298,7 @@ class App:
         self.redes, self.rede_escolhida, self.senha, self.tec_modo, self.tec_shift = [], None, "", "abc", False
         self.tec_etapa, self.oculta = "senha", False   # "ssid": digitando o nome de uma rede oculta
         self.confirmar_em, self.aviso = {}, None
-        self.ultimo_toque, self.apagada = time.time(), False
+        self.ultimo_toque, self.apagada = time.monotonic(), False
         self.ja_alertou_filamento = False
         self.z_ajuste = float(self.carrega_estado().get("z_ajuste", 0) or 0)
         self.estava_imprimindo = False
@@ -448,7 +451,7 @@ class App:
         elif r and (r["txt"], r["cor"]) == (txt, cor):
             self.xstr(t, self.janela(t, txt, r["i"]), cor, 0)   # cache limpo: refaz onde parou
         else:                                # não cabe: letreiro (rolar() avança a janela)
-            self.rola[n] = {"txt": txt, "cor": cor, "i": 0, "prox": time.time() + LETREIRO_PAUSA}
+            self.rola[n] = {"txt": txt, "cor": cor, "i": 0, "prox": time.monotonic() + LETREIRO_PAUSA}
             self.xstr(t, self.janela(t, txt, 0), cor, 0)
 
     def xstr(self, t, txt, cor, al=None):
@@ -482,7 +485,7 @@ class App:
 
     def _rola_um(self):
         """Avança o letreiro que está esperando há mais tempo (um xstr no máximo)."""
-        agora = time.time()
+        agora = time.monotonic()
         n, r = min(self.rola.items(), key=lambda kv: kv[1]["prox"])
         if r["prox"] > agora:
             return
@@ -606,7 +609,7 @@ class App:
         elif metodo == "notify_gcode_response" and params:
             msg = str(params[0])
             if msg.startswith("!!") or msg.startswith("Error"):
-                self.aviso = (traduz(msg.lstrip("!").strip()), time.time() + 6)
+                self.aviso = (traduz(msg.lstrip("!").strip()), time.monotonic() + 6)
                 self.sujo.set()
         elif metodo == "notify_filelist_changed" and self.pagina == "arquivos":
             self.loop.create_task(self.carrega_arquivos())
@@ -697,16 +700,16 @@ class App:
             return await self.mr.chama(metodo, **kw)
         except Exception as e:
             log.info("%s: %s", metodo, e)
-            self.aviso = (traduz(str(e)), time.time() + 6)
+            self.aviso = (traduz(str(e)), time.monotonic() + 6)
             self.sujo.set()
 
     def confirma(self, chave):
         """Ações perigosas pedem um segundo toque em até 4 s."""
-        if time.time() < self.confirmar_em.get(chave, 0):
+        if time.monotonic() < self.confirmar_em.get(chave, 0):
             self.confirmar_em.pop(chave)
             return True
-        self.confirmar_em = {chave: time.time() + 4}
-        self.aviso = ("toque de novo para confirmar", time.time() + 4)
+        self.confirmar_em = {chave: time.monotonic() + 4}
+        self.aviso = ("toque de novo para confirmar", time.monotonic() + 4)
         self.sujo.set()
         return False
 
@@ -731,7 +734,7 @@ class App:
         return "● " + rot, cor
 
     def info(self, padrao):
-        if self.aviso and time.time() < self.aviso[1]:
+        if self.aviso and time.monotonic() < self.aviso[1]:
             msg = self.aviso[0]
             return msg[:1].upper() + msg[1:], "aviso"      # avisos sempre com inicial maiúscula
         return padrao, None
@@ -809,7 +812,7 @@ class App:
         cl = info.get("current_layer")
         lh = md.get("layer_height")
         if cl is None and lh and self.imprimindo():
-            agora = time.time()
+            agora = time.monotonic()
             z = (self.o("gcode_move").get("gcode_position") or [0, 0, 0])[2]
             self.z_hist = [(t, v) for t, v in self.z_hist if agora - t < 4] + [(agora, z)]
             zmin = min(v for _, v in self.z_hist)
@@ -831,7 +834,7 @@ class App:
             lista = await self.mr.chama("server.files.list", root="gcodes")
             self.arquivos = [f["path"] for f in sorted(lista, key=lambda f: -f.get("modified", 0))]
         except Exception as e:
-            self.aviso = (str(e), time.time() + 6)
+            self.aviso = (str(e), time.monotonic() + 6)
         self.sujo.set()
 
     def p_arquivos(self):
@@ -931,7 +934,7 @@ class App:
         # aquecimento escolhido aqui foi mudado por fora (Temperaturas, Mainsail, macro):
         # a página deixa de considerar o material ativo
         if self.material is not None and abs(alvo - MATERIAIS[self.material][1]) > 0.5 \
-                and time.time() - self.mat_uso > 3:      # 3 s: o Klipper ainda não informou o alvo novo
+                and time.monotonic() - self.mat_uso > 3:      # 3 s: o Klipper ainda não informou o alvo novo
             self.material = None
         self.seleciona([f"material{self.material}"] if self.material is not None else [])
 
@@ -1186,7 +1189,7 @@ class App:
         return melhor
 
     def toque(self, x, y, ev):
-        self.ultimo_toque = time.time()
+        self.ultimo_toque = time.monotonic()
         if self.apagada:
             if not ev:
                 self.apagada = False
@@ -1271,7 +1274,7 @@ class App:
                 self.luz()
             elif n == "motores":
                 self.gcode("M84")
-                self.aviso = ("motores desligados", time.time() + 3)
+                self.aviso = ("motores desligados", time.monotonic() + 3)
             elif n == "rede":
                 self.ssid_atual = self.ssid()
                 self.mostra("rede")
@@ -1303,7 +1306,7 @@ class App:
             i = self.off_mac + int(n[-1])
             if i < len(self.macros):
                 self.gcode(self.macros[i])
-                self.aviso = (f"{self.macros[i]} enviado", time.time() + 3)
+                self.aviso = (f"{self.macros[i]} enviado", time.monotonic() + 3)
         elif pg == "alerta_cancelar":
             if n == "sim":
                 self.gcode("CANCEL_PRINT")
@@ -1318,7 +1321,7 @@ class App:
             z = self.z_ajuste
             if n == "salvar":
                 if self.imprimindo():
-                    self.aviso = ("Indisponível durante a impressão", time.time() + 4)
+                    self.aviso = ("Indisponível durante a impressão", time.monotonic() + 4)
                     return
                 # reaplica o ajuste (some se o Klipper reiniciou) e grava no z_offset do probe
                 self.gcode(f"SET_GCODE_OFFSET Z={z:.4f}\nZ_OFFSET_APPLY_PROBE\nSAVE_CONFIG")
@@ -1356,9 +1359,9 @@ class App:
             self.gcode(f"M106 S{max(0, min(100, v)) * 2.55:.0f}")
         elif n == "salvar_z":
             if self.imprimindo():
-                self.aviso = ("Ao terminar, a tela pergunta se quer salvar", time.time() + 5)
+                self.aviso = ("Ao terminar, a tela pergunta se quer salvar", time.monotonic() + 5)
             elif abs((gm.get("homing_origin") or [0, 0, 0])[2]) < 0.0005:
-                self.aviso = ("nada para salvar", time.time() + 3)
+                self.aviso = ("nada para salvar", time.monotonic() + 3)
             elif self.confirma("salvar_z"):
                 self.gcode("Z_OFFSET_APPLY_PROBE\nSAVE_CONFIG")
 
@@ -1397,25 +1400,25 @@ class App:
     def a_filamento(self, n):
         if self.estado() == "printing" and n != "sensor":
             # trocar a temperatura no meio da impressão estraga a peça; pausada pode
-            self.aviso = ("Indisponível durante a impressão (pause antes)", time.time() + 4)
+            self.aviso = ("Indisponível durante a impressão (pause antes)", time.monotonic() + 4)
             return
         if n.startswith("material"):
             k = int(n[-1])
             if self.material == k:               # ativo: 1 toque cancela
                 self.gcode("SET_HEATER_TEMPERATURE HEATER=extruder TARGET=0")
                 self.material = None
-                self.aviso = ("Aquecimento cancelado", time.time() + 3)
+                self.aviso = ("Aquecimento cancelado", time.monotonic() + 3)
             elif self.confirma(n):               # inativo: 2 toques ativam
-                self.material, self.mat_uso = k, time.time()
+                self.material, self.mat_uso = k, time.monotonic()
                 nome, temp, _ = MATERIAIS[k]
                 self.gcode(f"SET_HEATER_TEMPERATURE HEATER=extruder TARGET={temp}")
-                self.aviso = (f"Aquecendo para {nome} ({temp}°)", time.time() + 3)
+                self.aviso = (f"Aquecendo para {nome} ({temp}°)", time.monotonic() + 3)
             return
         if n in ("carregar", "descarregar") and self.material is None:
-            self.aviso = ("Escolha o material antes (dois toques)", time.time() + 4)
+            self.aviso = ("Escolha o material antes (dois toques)", time.monotonic() + 4)
             return
         if self.material is not None:
-            self.mat_uso = time.time()
+            self.mat_uso = time.monotonic()
         if n == "carregar":
             self.gcode(f"LOAD_MATERIAL TEMP={MATERIAIS[self.material][1]}")
         elif n == "descarregar":
@@ -1429,7 +1432,7 @@ class App:
 
     def a_calibracao(self, n):
         if self.imprimindo():
-            self.aviso = ("indisponível durante a impressão", time.time() + 4)
+            self.aviso = ("indisponível durante a impressão", time.monotonic() + 4)
             return
         cmds = {"z_tilt": "G28\nZ_TILT_ADJUST",
                 "malha": "G28\nBED_MESH_CALIBRATE\nBED_MESH_PROFILE SAVE=default\nSAVE_CONFIG",
@@ -1443,10 +1446,10 @@ class App:
                 # ficava ~0,6 mm alto na impressão. A página do assistente abre sozinha.
                 self.gcode("M140 S60\nM104 S150\nM190 S60\nM109 S150\nG28\nPROBE_CALIBRATE")
                 self.aviso = ("Aquecendo a mesa (60°) e o bico (150°), depois home e medição…",
-                              time.time() + 240)
+                              time.monotonic() + 240)
         elif n in cmds and self.confirma(n):
             self.gcode(cmds[n])
-            self.aviso = ("executando…", time.time() + 5)
+            self.aviso = ("executando…", time.monotonic() + 5)
 
     PASSOS_CAL = (0.01, 0.05, 0.1, 1)
 
@@ -1475,7 +1478,7 @@ class App:
     def a_rede(self, n):
         if n == "buscar":
             self.off_rede = 0
-            self.aviso = ("buscando redes…", time.time() + 4)
+            self.aviso = ("buscando redes…", time.monotonic() + 4)
             self.loop.run_in_executor(None, self._busca_e_redesenha)
         elif n == "outra":
             self.rede_escolhida, self.senha, self.tec_modo, self.tec_shift = "", "", "abc", False
@@ -1531,14 +1534,14 @@ class App:
                 self.senha += linha[c].upper() if self.tec_shift else linha[c]
 
     def _conecta(self, ssid, senha, oculta=False):
-        self.aviso = (f"conectando a {ssid}…", time.time() + 25)
+        self.aviso = (f"conectando a {ssid}…", time.monotonic() + 25)
 
         def tarefa():
             erro = self.conecta_wifi(ssid, senha, oculta)
             self.ip_cache = self.ip()
             self.ssid_atual = self.ssid()
             self.off_rede = 0
-            self.aviso = (erro, time.time() + 6) if erro else (f"conectada a {ssid}", time.time() + 4)
+            self.aviso = (erro, time.monotonic() + 6) if erro else (f"conectada a {ssid}", time.monotonic() + 4)
             self.loop.call_soon_threadsafe(self._redesenha_rede)
         self.loop.run_in_executor(None, tarefa)
 
@@ -1551,7 +1554,7 @@ class App:
                  "reiniciar_host": "machine.reboot", "desligar": "machine.shutdown"}
         if n in acoes:
             if self.imprimindo() and n != "reiniciar_klipper":
-                self.aviso = ("indisponível durante a impressão", time.time() + 4)
+                self.aviso = ("indisponível durante a impressão", time.monotonic() + 4)
             elif self.confirma(n):
                 self.rpc(acoes[n])
 
@@ -1594,22 +1597,22 @@ class App:
                 self.refaz()
             # aquecimento ligado pela página Filamento e esquecido: desliga em 5 min sem uso
             if self.material is not None and not self.imprimindo() \
-                    and time.time() - self.mat_uso > MATERIAL_SEM_USO:
+                    and time.monotonic() - self.mat_uso > MATERIAL_SEM_USO:
                 self.gcode("SET_HEATER_TEMPERATURE HEATER=extruder TARGET=0")
                 self.material = None
-                self.aviso = ("Bico desligado (5 min sem uso)", time.time() + 8)
+                self.aviso = ("Bico desligado (5 min sem uso)", time.monotonic() + 8)
                 log.info("filamento: bico desligado por falta de uso")
             # tela apaga após 10 min sem toque (fora de impressão); o 1º toque só acende
-            if not self.apagada and not self.imprimindo() and time.time() - self.ultimo_toque > 600:
+            if not self.apagada and not self.imprimindo() and time.monotonic() - self.ultimo_toque > 600:
                 self.apagada = True
                 self.tela.cmd("dim=8")
             # vigia: a tela responde ao "get dim"; se não responder, reabre (reinício, cabo)
             if not self.toque_ini:          # durante o toque as respostas 0x71 são do tch1
                 self.tela.cmd("get dim")
-            if time.time() - self.tela.ultima_resposta > 12:
+            if time.monotonic() - self.tela.ultima_resposta > 12:
                 log.warning("tela sem resposta; reabrindo")
                 await self.loop.run_in_executor(None, self.tela.abre)
-                self.tela.ultima_resposta = time.time()
+                self.tela.ultima_resposta = time.monotonic()
                 self.mostra(self.pagina or self.home(), empilha=False)
             self.sujo.set()
 
