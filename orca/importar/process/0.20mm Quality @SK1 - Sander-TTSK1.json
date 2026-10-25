@@ -1,6 +1,6 @@
 {
     "brim_type": "no_brim",
-    "default_acceleration": "8000",
+    "default_acceleration": "10000",
     "elefant_foot_compensation": "0.1",
     "exclude_object": "1",
     "from": "User",
@@ -15,8 +15,8 @@
     ],
     "print_settings_id": "0.20mm Quality @SK1 - Sander-TTSK1",
     "seam_slope_type": "external",
-    "travel_acceleration": "8000",
-    "travel_speed": "400",
+    "travel_acceleration": "10000",
+    "travel_speed": "500",
     "type": "process",
     "version": "2.3.2.51",
     "wall_generator": "arachne"

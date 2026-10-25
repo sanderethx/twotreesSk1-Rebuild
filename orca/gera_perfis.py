@@ -2,8 +2,8 @@
 """Gera os perfis do OrcaSlicer da TwoTrees SK1 ("- Sander-TTSK1").
 
 Cada perfil herda do perfil de sistema da TwoTrees (ou da biblioteca de
-filamentos do Orca) e só guarda o que muda: limites da impressora (400 mm/s,
-8000 mm/s²), G-codes das macros (START_PRINT/END_PRINT/M600) e ajustes por
+filamentos do Orca) e só guarda o que muda: limites da impressora (500 mm/s,
+10000 mm/s²), G-codes das macros (START_PRINT/END_PRINT/M600) e ajustes por
 material. Feche o OrcaSlicer antes de rodar.
 
 Uso: gera_perfis.py --importar PASTA   (arquivos para Arquivo → Importar → Importar configurações)
@@ -50,13 +50,13 @@ MAQUINA_JSON = {
     "machine_pause_gcode": "PAUSE",
     "change_filament_gcode": "M600",          # troca de cor: pausa + descarrega (macro M600)
     # limites reais do Klipper (sk1/motion.cfg): sem isso a estimativa de tempo erra
-    "machine_max_speed_x": ["400", "200"],
-    "machine_max_speed_y": ["400", "200"],
-    "machine_max_acceleration_x": ["8000", "1000"],
-    "machine_max_acceleration_y": ["8000", "1000"],
-    "machine_max_acceleration_extruding": ["8000", "1250"],
-    "machine_max_acceleration_retracting": ["8000", "1250"],
-    "machine_max_acceleration_travel": ["8000", "1250"],
+    "machine_max_speed_x": ["500", "200"],
+    "machine_max_speed_y": ["500", "200"],
+    "machine_max_acceleration_x": ["10000", "1000"],
+    "machine_max_acceleration_y": ["10000", "1000"],
+    "machine_max_acceleration_extruding": ["10000", "1250"],
+    "machine_max_acceleration_retracting": ["10000", "1250"],
+    "machine_max_acceleration_travel": ["10000", "1250"],
     "auxiliary_fan": "1",                     # M106 P2 -> Side_fan
     "support_air_filtration": "1",            # M106 P3 -> Filter_fan
     "z_hop": ["0.3"],
@@ -64,9 +64,9 @@ MAQUINA_JSON = {
 
 # ajustes comuns a todos os processos (limites da impressora + objetos)
 PROCESSO_COMUM = dict(EXTRUSORA, **{
-    "default_acceleration": "8000",
-    "travel_acceleration": "8000",
-    "travel_speed": "400",
+    "default_acceleration": "10000",
+    "travel_acceleration": "10000",
+    "travel_speed": "500",
     "exclude_object": "1",                    # EXCLUDE_OBJECT_DEFINE (purga e malha adaptativas)
     "gcode_label_objects": "1",
     "brim_type": "no_brim",
