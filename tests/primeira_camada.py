@@ -4,7 +4,9 @@ cantos da área medida pela malha, no centro e na faixa da frente (Y < 30) que
 o sensor não alcança. Mesmas condições do perfil do Orca (0,2 mm, 0,45 mm de
 largura, fluxo 1,03, PLA 230 °C, mesa 55 °C).
 
-Uso: primeira_camada.py SAIDA.gcode
+Uso: primeira_camada.py SAIDA.gcode [--cantos]
+     --cantos: só os cantos da faixa da frente (Y < 32) e o centro; purga na frente
+               (X 40-130, PURGE=front), longe dos cantos
 """
 import math
 import sys
@@ -18,6 +20,11 @@ QUADRADOS = {                     # nome: centro (mm)
     "centro": (128, 140),
     "fundo_esq": (30, 232),
     "fundo_dir": (222, 232),
+}
+CANTOS = {                        # faixa da frente sem medição, onde apareceram escamas
+    "canto_frente_esq": (20, 17),
+    "canto_frente_dir": (236, 17),
+    "centro": (128, 140),
 }
 E_MM = LARGURA * ALTURA / (math.pi * (FIL / 2) ** 2) * FLUXO
 
@@ -53,13 +60,17 @@ def quadrado(nome, cx, cy):
 
 
 def main():
+    global QUADRADOS
+    purga = ""
+    if "--cantos" in sys.argv:
+        QUADRADOS, purga = CANTOS, " PURGE=front"   # a adaptativa cairia no canto esquerdo
     g = ["; teste de primeira camada SK1 (tests/primeira_camada.py)"]
     for n, (cx, cy) in QUADRADOS.items():
         m = LADO / 2
         g.append(f"EXCLUDE_OBJECT_DEFINE NAME={n} CENTER={cx},{cy} POLYGON=[[{cx - m},{cy - m}],"
                  f"[{cx + m},{cy - m}],[{cx + m},{cy + m}],[{cx - m},{cy + m}]]")
     g += ["SET_PRINT_STATS_INFO TOTAL_LAYER_COUNT=1",
-          "START_PRINT BED=55 EXTRUDER=230 MATERIAL=PLA ETAPAS=1",
+          f"START_PRINT BED=55 EXTRUDER=230 MATERIAL=PLA ETAPAS=1{purga}",
           "_INICIO_MESA", "_INICIO_HOME", "_INICIO_MALHA", "_INICIO_BICO", "_INICIO_FIM",
           "SET_PRINT_STATS_INFO CURRENT_LAYER=1", "G90", "M83", "M107"]
     for n, (cx, cy) in QUADRADOS.items():
