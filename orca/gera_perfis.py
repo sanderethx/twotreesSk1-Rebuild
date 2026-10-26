@@ -43,7 +43,10 @@ MAQUINA_JSON = {
     "machine_start_gcode": (
         "SET_PRINT_STATS_INFO TOTAL_LAYER_COUNT={total_layer_count}\n"
         "START_PRINT BED={bed_temperature_initial_layer_single} "
-        "EXTRUDER={nozzle_temperature_initial_layer[0]} MATERIAL={filament_type[0]}"),
+        "EXTRUDER={nozzle_temperature_initial_layer[0]} MATERIAL={filament_type[0]} ETAPAS=1\n"
+        # uma etapa por linha: o Klipper atende o cancelamento entre elas
+        "_INICIO_MESA\n" + "_INICIO_SOAK MAX=1\n" * 5 +
+        "_INICIO_HOME\n_INICIO_MALHA\n_INICIO_BICO\n_INICIO_FIM"),
     "machine_end_gcode": "END_PRINT",
     "before_layer_change_gcode": ";BEFORE_LAYER_CHANGE\n;[layer_z]",
     "layer_change_gcode": "SET_PRINT_STATS_INFO CURRENT_LAYER={layer_num + 1}\n;AFTER_LAYER_CHANGE\n;[layer_z]",

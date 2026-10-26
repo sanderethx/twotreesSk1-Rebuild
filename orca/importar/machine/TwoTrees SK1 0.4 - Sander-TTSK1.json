@@ -37,7 +37,7 @@
         "200"
     ],
     "machine_pause_gcode": "PAUSE",
-    "machine_start_gcode": "SET_PRINT_STATS_INFO TOTAL_LAYER_COUNT={total_layer_count}\nSTART_PRINT BED={bed_temperature_initial_layer_single} EXTRUDER={nozzle_temperature_initial_layer[0]} MATERIAL={filament_type[0]}",
+    "machine_start_gcode": "SET_PRINT_STATS_INFO TOTAL_LAYER_COUNT={total_layer_count}\nSTART_PRINT BED={bed_temperature_initial_layer_single} EXTRUDER={nozzle_temperature_initial_layer[0]} MATERIAL={filament_type[0]} ETAPAS=1\n_INICIO_MESA\n_INICIO_SOAK MAX=1\n_INICIO_SOAK MAX=1\n_INICIO_SOAK MAX=1\n_INICIO_SOAK MAX=1\n_INICIO_SOAK MAX=1\n_INICIO_HOME\n_INICIO_MALHA\n_INICIO_BICO\n_INICIO_FIM",
     "name": "TwoTrees SK1 0.4 - Sander-TTSK1",
     "print_host": "192.168.1.100",
     "printer_extruder_id": [
