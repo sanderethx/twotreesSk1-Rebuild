@@ -5,8 +5,8 @@ o sensor não alcança. Mesmas condições do perfil do Orca (0,2 mm, 0,45 mm de
 largura, fluxo 1,03, PLA 230 °C, mesa 55 °C).
 
 Uso: primeira_camada.py SAIDA.gcode [--cantos]
-     --cantos: só os cantos da faixa da frente (Y < 32) e o centro; purga na frente
-               (X 40-130, PURGE=front), longe dos cantos
+     --cantos: só os cantos da faixa da frente (Y < 32) e o centro; a purga vai para a
+               borda esquerda (a peça encosta na borda da frente)
 """
 import math
 import sys
@@ -63,7 +63,7 @@ def main():
     global QUADRADOS
     purga = ""
     if "--cantos" in sys.argv:
-        QUADRADOS, purga = CANTOS, " PURGE=front"   # a adaptativa cairia no canto esquerdo
+        QUADRADOS = CANTOS
     g = ["; teste de primeira camada SK1 (tests/primeira_camada.py)"]
     for n, (cx, cy) in QUADRADOS.items():
         m = LADO / 2
