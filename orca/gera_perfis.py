@@ -100,6 +100,8 @@ FILAMENTOS = {
         "filament_type": ["PLA"],
         "filament_density": ["1.24"],
         "filament_flow_ratio": ["1.03"],          # calibrado: YOLO +0,05 e Passo 1 +5 (2026-10-25)
+        "enable_pressure_advance": ["1"],
+        "pressure_advance": ["0.08"],             # calibrado: PA Pattern 0,04–0,12 (2026-10-25)
         "filament_cost": ["100"],
         "filament_max_volumetric_speed": ["16"],
         "nozzle_temperature": ["220"],
