@@ -47,9 +47,15 @@
         "Direct Drive Standard"
     ],
     "printer_settings_id": "TwoTrees SK1 0.4 - Sander-TTSK1",
+    "retract_when_changing_layer": [
+        "0"
+    ],
     "support_air_filtration": "1",
     "type": "machine",
     "version": "2.3.2.51",
+    "wipe": [
+        "0"
+    ],
     "z_hop": [
         "0.3"
     ]

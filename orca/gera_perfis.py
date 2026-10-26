@@ -63,6 +63,8 @@ MAQUINA_JSON = {
     "auxiliary_fan": "1",                     # M106 P2 -> Side_fan
     "support_air_filtration": "1",            # M106 P3 -> Filter_fan
     "z_hop": ["0.3"],
+    "wipe": ["0"],                            # ajustes do próprio usuário no Orca (2026-10-26)
+    "retract_when_changing_layer": ["0"],
 }
 
 # ajustes comuns a todos os processos (limites da impressora + objetos)
