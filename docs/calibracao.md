@@ -52,7 +52,7 @@ seguinte escorva 10 mm).
 | z-offset do sensor | 1,030 | teste de primeira camada (abaixo), −0,03 a partir de 1,000 |
 | Elegoo PLA Plus: fluxo | 1,03 | Orca YOLO (+0,05) e Passo 1 (+5) concordaram |
 | Elegoo PLA Plus: PA | 0,08 | Orca PA Pattern 0,04–0,12 |
-| Elegoo PLA Plus: vol. máx. | 16 mm³/s | teste do Orca falhou a 17,5 (10 + 15 mm × 0,5) |
+| Elegoo PLA Plus: vol. máx. | 13 mm³/s | teste do Orca falhou a 17,5 (10 + 15 mm × 0,5); com 16 a extrusora travou numa placa de camadas sólidas e o driver passou de 120 °C |
 | Retração | 0,4 mm | teste do Orca: fios somem a 4 mm (0 + 4 × 0,1) |
 | Luz | sempre acesa | só o botão da luz apaga (sem desligamento por tempo) |
 

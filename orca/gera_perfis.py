@@ -108,7 +108,7 @@ FILAMENTOS = {
         "enable_pressure_advance": ["1"],
         "pressure_advance": ["0.08"],             # calibrado: PA Pattern 0,04–0,12 (2026-10-25)
         "filament_cost": ["100"],
-        "filament_max_volumetric_speed": ["16"],
+        "filament_max_volumetric_speed": ["13"],   # teste falhou a 17,5; 16 travou em camadas sólidas longas (2026-10-26)
         "nozzle_temperature": ["220"],
         "nozzle_temperature_initial_layer": ["230"],
         "nozzle_temperature_range_low": ["200"],
