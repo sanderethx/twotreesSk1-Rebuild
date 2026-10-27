@@ -35,14 +35,17 @@ systemctl restart systemd-journald
 journalctl --flush
 journalctl --header | grep -m1 "File path"
 
-cat > /etc/sysctl.d/90-sk1-travamento.conf <<'EOF'
-# SK1: kernel travado -> pânico -> reinicia em 10 s (em vez de ficar parado)
-kernel.panic = 10
-kernel.panic_on_oops = 1
-kernel.softlockup_panic = 1
-kernel.hardlockup_panic = 1
-EOF
-sysctl -p /etc/sysctl.d/90-sk1-travamento.conf || true
+# O kernel do Armbian (rockchip64) não tem os detectores de soft/hard lockup:
+# só entram as chaves que existem (senão o systemd-sysctl acusa erro no boot).
+{
+    echo "# SK1: pânico do kernel -> reinicia em 10 s (em vez de ficar parado)"
+    echo "kernel.panic = 10"
+    echo "kernel.panic_on_oops = 1"
+    for k in softlockup_panic hardlockup_panic; do
+        [ -e /proc/sys/kernel/$k ] && echo "kernel.$k = 1"
+    done
+} > /etc/sysctl.d/90-sk1-travamento.conf
+sysctl -p /etc/sysctl.d/90-sk1-travamento.conf
 
 mkdir -p /etc/systemd/system.conf.d
 cat > /etc/systemd/system.conf.d/sk1-watchdog.conf <<'EOF'
@@ -55,4 +58,4 @@ systemctl daemon-reexec
 systemctl show -p RuntimeWatchdogUSec
 
 sync
-echo "Pronto. Reinicie com: sudo reboot  (o armbian-ramlog grava os registros no eMMC ao desligar)"
+echo "Pronto (não precisa reiniciar). Após um travamento: journalctl -b -1"
