@@ -1,12 +1,15 @@
 {
     "activate_air_filtration": [
-        "0"
+        "1"
     ],
     "additional_cooling_fan_speed": [
         "65"
     ],
     "compatible_printers": [
         "TwoTrees SK1 0.4 - Sander-TTSK1"
+    ],
+    "complete_print_exhaust_fan_speed": [
+        "20"
     ],
     "cool_plate_temp": [
         "55"
@@ -16,6 +19,9 @@
     ],
     "default_filament_colour": [
         "#FFFFFF"
+    ],
+    "during_print_exhaust_fan_speed": [
+        "20"
     ],
     "enable_pressure_advance": [
         "1"

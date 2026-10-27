@@ -114,14 +114,18 @@ FILAMENTOS = {
         "nozzle_temperature_range_low": ["200"],
         "nozzle_temperature_range_high": ["230"],
         "additional_cooling_fan_speed": ["65"],      # ventoinha lateral (gira de 30 a 100% com PWM a 10 kHz)
-        "activate_air_filtration": ["0"],
+        "activate_air_filtration": ["1"],            # HEPA baixinho no PLA (partículas finas)
+        "during_print_exhaust_fan_speed": ["20"],
+        "complete_print_exhaust_fan_speed": ["20"],
         "default_filament_colour": ["#FFFFFF"],
     })),
     "Elegoo Rapid PETG": ("Elegoo Rapid PETG @System", "uUQSVOvP8tAaDqvB", {
         "filament_vendor": ["Elegoo"],
         "filament_cost": ["118"],
         "additional_cooling_fan_speed": ["30"],      # PETG: pouco vento (adesão entre camadas); abaixo de 30% a lateral pode parar
-        "activate_air_filtration": ["0"],
+        "activate_air_filtration": ["1"],
+        "during_print_exhaust_fan_speed": ["45"],
+        "complete_print_exhaust_fan_speed": ["45"],
         "default_filament_colour": ["#FFFFFF"],
     }),
     "ABS Voolt3d": ("Generic ABS @System", "W0LP8Ah5MHMzogvV", dict(placas(100), **{

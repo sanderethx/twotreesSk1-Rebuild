@@ -57,6 +57,7 @@ seguinte escorva 10 mm).
 | Luz | sempre acesa | só o botão da luz apaga (sem desligamento por tempo) |
 | Ventoinhas da placa-mãe | PWM 10 kHz + partida 0,5 s; drivers 60% | a 100 Hz (padrão) paravam em velocidade parcial; a 10 kHz a lateral gira de 30 a 100% |
 | Lateral por material | PLA 65%, PETG 30%, ABS 0% | abaixo de 30% pode parar |
+| Filtro HEPA por material | PLA 20%, PETG 45%, ABS/ASA 70% | PWM a 1 kHz (a 10 kHz ficava sempre a 100%) |
 
 ## Primeira camada (altura do bico)
 

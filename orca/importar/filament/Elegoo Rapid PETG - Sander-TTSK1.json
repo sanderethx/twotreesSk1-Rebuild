@@ -1,6 +1,6 @@
 {
     "activate_air_filtration": [
-        "0"
+        "1"
     ],
     "additional_cooling_fan_speed": [
         "30"
@@ -8,8 +8,14 @@
     "compatible_printers": [
         "TwoTrees SK1 0.4 - Sander-TTSK1"
     ],
+    "complete_print_exhaust_fan_speed": [
+        "45"
+    ],
     "default_filament_colour": [
         "#FFFFFF"
+    ],
+    "during_print_exhaust_fan_speed": [
+        "45"
     ],
     "filament_cost": [
         "118"
