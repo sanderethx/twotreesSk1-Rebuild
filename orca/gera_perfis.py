@@ -113,7 +113,7 @@ FILAMENTOS = {
         "nozzle_temperature_initial_layer": ["230"],
         "nozzle_temperature_range_low": ["200"],
         "nozzle_temperature_range_high": ["230"],
-        "additional_cooling_fan_speed": ["65"],      # ventoinha lateral (gira de 30 a 100% com PWM a 10 kHz)
+        "additional_cooling_fan_speed": ["65"],      # ventoinha lateral (PWM a 2 kHz: ajuste proporcional de 30 a 100%)
         "activate_air_filtration": ["1"],            # HEPA baixinho no PLA (partículas finas)
         "during_print_exhaust_fan_speed": ["20"],
         "complete_print_exhaust_fan_speed": ["20"],
