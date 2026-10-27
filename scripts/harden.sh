@@ -18,18 +18,8 @@ done
 # uma impressão pode reiniciar serviços. Atualizar pelo Mainsail, com a
 # impressora parada.
 
-echo "== Logs do sistema em memória (preserva o eMMC)"
-install -d /etc/systemd/journald.conf.d
-cat > /etc/systemd/journald.conf.d/sk1.conf <<'EOF'
-[Journal]
-Storage=volatile
-RuntimeMaxUse=32M
-EOF
-systemctl restart systemd-journald
-if [ -f /etc/default/armbian-ramlog ]; then
-    sed -i 's/^ENABLED=.*/ENABLED=true/' /etc/default/armbian-ramlog
-    echo "  armbian-ramlog: ativo (/var/log em RAM, gravado periodicamente)"
-fi
+# Logs do sistema: persistentes, configurados por system/logs-watchdog.sh
+# (journal em RAM perdia o motivo dos travamentos).
 
 echo "== Relógio"
 systemctl enable --now systemd-timesyncd >/dev/null 2>&1 || true
