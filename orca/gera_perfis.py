@@ -114,9 +114,7 @@ FILAMENTOS = {
         "nozzle_temperature_range_low": ["200"],
         "nozzle_temperature_range_high": ["230"],
         "additional_cooling_fan_speed": ["50"],      # lateral: máxima (PLA)
-        "activate_air_filtration": ["1"],            # HEPA baixinho no PLA (partículas finas)
-        "during_print_exhaust_fan_speed": ["20"],
-        "complete_print_exhaust_fan_speed": ["20"],
+        "activate_air_filtration": ["0"],            # HEPA desligado no PLA (a 10% nem giraria)
         "default_filament_colour": ["#FFFFFF"],
     })),
     "Elegoo Rapid PETG": ("Elegoo Rapid PETG @System", "uUQSVOvP8tAaDqvB", {

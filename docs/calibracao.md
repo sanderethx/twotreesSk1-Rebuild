@@ -58,7 +58,7 @@ seguinte escorva 10 mm).
 | Ventoinhas da placa-mãe | lateral PWM 3,3 kHz, filtro 1 kHz, partida 0,5 s | a 100 Hz (padrão) paravam em velocidade parcial |
 | Ventoinha dos drivers | 100% sempre | ligada direto nos 24 V, não no PB5: o Klipper não controla (mudar o conector para controlar) |
 | Lateral por material | PLA 50%, PETG 30%, ABS 10% | mínima/média/máxima escolhidas na tela (PWM 3,3 kHz) |
-| Filtro HEPA por material | PLA 20%, PETG 45%, ABS/ASA 70% | PWM a 1 kHz (a 10 kHz ficava sempre a 100%) |
+| Filtro HEPA por material | PLA desligado, PETG 45%, ABS/ASA 70% | PWM a 1 kHz (a 10 kHz ficava sempre a 100%) |
 
 ## Primeira camada (altura do bico)
 
