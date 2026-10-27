@@ -1424,7 +1424,7 @@ class App:
         elif n == "descarregar":
             self.gcode(f"UNLOAD_MATERIAL TEMP={MATERIAIS[self.material][1]}")
         elif n.startswith("extrudar"):
-            mm = (-10, -1, 1, 10)[int(n[-1])]
+            mm = (-20, -10, 10, 20)[int(n[-1])]
             self.gcode(f"SAVE_GCODE_STATE NAME=sk1tela\nM83\nG1 E{mm} F300\nRESTORE_GCODE_STATE NAME=sk1tela")
         elif n == "sensor":
             on = self.o("filament_switch_sensor fila").get("enabled")

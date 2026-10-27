@@ -386,7 +386,7 @@ def filamento(p):
         p.label(x + 66, 146, lab, "b", 17, anchor="ls")
         p.label(x + 66, 162, sub, "r", 9, fill=MUTED)
     p.label(8, 212, "Extrusão manual", "m", 10, fill=MUTED)
-    p.chips("extrudar", 8, 228, 300, ("−10 mm", "−1 mm", "+1 mm", "+10 mm"), -1, h=36)
+    p.chips("extrudar", 8, 228, 300, ("−20 mm", "−10 mm", "+10 mm", "+20 mm"), -1, h=36)
     p.b("sensor", 316, 228, 156, 36, fill=PANEL2, r=8)
     p.t("sensor_txt", 320, 238, 148, 16, 0, OK, "centro", "Sensor: ligado")
 
