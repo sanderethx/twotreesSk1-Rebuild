@@ -113,7 +113,7 @@ FILAMENTOS = {
         "nozzle_temperature_initial_layer": ["230"],
         "nozzle_temperature_range_low": ["200"],
         "nozzle_temperature_range_high": ["230"],
-        "additional_cooling_fan_speed": ["65"],      # ventoinha lateral (PWM a 3,3 kHz: ajuste proporcional)
+        "additional_cooling_fan_speed": ["50"],      # lateral: máxima (PLA)
         "activate_air_filtration": ["1"],            # HEPA baixinho no PLA (partículas finas)
         "during_print_exhaust_fan_speed": ["20"],
         "complete_print_exhaust_fan_speed": ["20"],
@@ -122,7 +122,7 @@ FILAMENTOS = {
     "Elegoo Rapid PETG": ("Elegoo Rapid PETG @System", "uUQSVOvP8tAaDqvB", {
         "filament_vendor": ["Elegoo"],
         "filament_cost": ["118"],
-        "additional_cooling_fan_speed": ["30"],      # PETG: pouco vento (adesão entre camadas); abaixo de 30% a lateral pode parar
+        "additional_cooling_fan_speed": ["30"],      # lateral: média (PETG, pouco vento p/ adesão entre camadas)
         "activate_air_filtration": ["1"],
         "during_print_exhaust_fan_speed": ["45"],
         "complete_print_exhaust_fan_speed": ["45"],
@@ -135,7 +135,7 @@ FILAMENTOS = {
         "nozzle_temperature_initial_layer": ["230"],
         "close_fan_the_first_x_layers": ["200"],
         "reduce_fan_stop_start_freq": ["0"],
-        "additional_cooling_fan_speed": ["0"],
+        "additional_cooling_fan_speed": ["10"],      # lateral: mínima (ABS empena com vento)
         "activate_air_filtration": ["1"],            # filtro ligado durante a impressão
         "during_print_exhaust_fan_speed": ["70"],
         "complete_print_exhaust_fan_speed": ["70"],
