@@ -55,7 +55,8 @@ seguinte escorva 10 mm).
 | Elegoo PLA Plus: vol. máx. | 13 mm³/s | teste do Orca falhou a 17,5 (10 + 15 mm × 0,5); com 16 a extrusora travou numa placa de camadas sólidas e o driver passou de 120 °C |
 | Retração | 0,4 mm | teste do Orca: fios somem a 4 mm (0 + 4 × 0,1) |
 | Luz | sempre acesa | só o botão da luz apaga (sem desligamento por tempo) |
-| Ventoinhas da placa-mãe | PWM 10 kHz + partida 0,5 s; drivers 60% | a 100 Hz (padrão) paravam em velocidade parcial; a 10 kHz a lateral gira de 30 a 100% |
+| Ventoinhas da placa-mãe | lateral PWM 10 kHz, filtro 1 kHz, partida 0,5 s | a 100 Hz (padrão) paravam em velocidade parcial |
+| Ventoinha dos drivers | 100% sempre | ligada direto nos 24 V, não no PB5: o Klipper não controla (mudar o conector para controlar) |
 | Lateral por material | PLA 65%, PETG 30%, ABS 0% | abaixo de 30% pode parar |
 | Filtro HEPA por material | PLA 20%, PETG 45%, ABS/ASA 70% | PWM a 1 kHz (a 10 kHz ficava sempre a 100%) |
 
