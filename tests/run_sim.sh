@@ -38,9 +38,9 @@ for KLIPPER in "$@"; do
     }
     check "CHECK z_tilt applied=True" "z_tilt aplicado"
     check "CHECK homed=xyz" "eixos com home"
-    check "CHECK pos purga_adaptativa X=113.0 Y=2.5" "START_PRINT completo, purga na borda da frente alinhada com a peça"
-    check "CHECK pos etapas X=113.0 Y=2.5" "START_PRINT em etapas (ETAPAS=1) completo"
-    check "CHECK pos purga_esquerda X=2.5 Y=5.0" "purga na borda esquerda quando a peça encosta na frente"
+    check "CHECK pos purga_adaptativa X=113.0 Y=3.0" "START_PRINT completo, purga na borda da frente alinhada com a peça"
+    check "CHECK pos etapas X=113.0 Y=3.0" "START_PRINT em etapas (ETAPAS=1) completo"
+    check "CHECK pos purga_esquerda X=3.0 Y=5.0" "purga na borda esquerda quando a peça encosta na frente"
     check "CHECK soak_restante=0.000" "soak dividido em chamadas de MAX minutos"
     check "CHECK set_fan Side_fan=0.50" "M106 P2 vai para a ventoinha lateral"
     check "CHECK set_fan Filter_fan=1.00" "M106 P3 (e o ABS) ligam o filtro"
