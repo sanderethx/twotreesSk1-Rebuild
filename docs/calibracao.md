@@ -57,7 +57,7 @@ seguinte escorva 10 mm).
 | Luz | sempre acesa | só o botão da luz apaga (sem desligamento por tempo) |
 | Ventoinhas da placa-mãe | lateral PWM 3,3 kHz, filtro 1 kHz, partida 0,5 s | a 100 Hz (padrão) paravam em velocidade parcial |
 | Ventoinha dos drivers | 100% sempre | ligada direto nos 24 V, não no PB5: o Klipper não controla (mudar o conector para controlar) |
-| Lateral por material | PLA 65%, PETG 30%, ABS 0% | abaixo de 30% pode parar |
+| Lateral por material | PLA 65%, PETG 30%, ABS 0% (pedido) | escala max_power 0,5: real = metade (PLA ~33%, PETG 15%); pedido < 20% desliga |
 | Filtro HEPA por material | PLA 20%, PETG 45%, ABS/ASA 70% | PWM a 1 kHz (a 10 kHz ficava sempre a 100%) |
 
 ## Primeira camada (altura do bico)
