@@ -113,14 +113,14 @@ FILAMENTOS = {
         "nozzle_temperature_initial_layer": ["230"],
         "nozzle_temperature_range_low": ["200"],
         "nozzle_temperature_range_high": ["230"],
-        "additional_cooling_fan_speed": ["70"],      # ventoinha lateral
+        "additional_cooling_fan_speed": ["65"],      # ventoinha lateral (gira de 30 a 100% com PWM a 10 kHz)
         "activate_air_filtration": ["0"],
         "default_filament_colour": ["#FFFFFF"],
     })),
     "Elegoo Rapid PETG": ("Elegoo Rapid PETG @System", "uUQSVOvP8tAaDqvB", {
         "filament_vendor": ["Elegoo"],
         "filament_cost": ["118"],
-        "additional_cooling_fan_speed": ["20"],      # PETG: pouco vento (adesão entre camadas)
+        "additional_cooling_fan_speed": ["30"],      # PETG: pouco vento (adesão entre camadas); abaixo de 30% a lateral pode parar
         "activate_air_filtration": ["0"],
         "default_filament_colour": ["#FFFFFF"],
     }),
