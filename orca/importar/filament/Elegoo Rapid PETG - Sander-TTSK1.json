@@ -23,6 +23,9 @@
     "filament_extruder_variant": [
         "Direct Drive Standard"
     ],
+    "filament_max_volumetric_speed": [
+        "12"
+    ],
     "filament_settings_id": [
         "Elegoo Rapid PETG - Sander-TTSK1"
     ],

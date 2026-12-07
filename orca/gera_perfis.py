@@ -122,6 +122,7 @@ FILAMENTOS = {
     "Elegoo Rapid PETG": ("Elegoo Rapid PETG @System", "uUQSVOvP8tAaDqvB", {
         "filament_vendor": ["Elegoo"],
         "filament_cost": ["118"],
+        "filament_max_volumetric_speed": ["12"],   # 16 falhava no preenchimento a 300 mm/s (2026-12-06)
         "additional_cooling_fan_speed": ["30"],      # lateral: média (PETG, pouco vento p/ adesão entre camadas)
         "activate_air_filtration": ["1"],
         "during_print_exhaust_fan_speed": ["45"],
