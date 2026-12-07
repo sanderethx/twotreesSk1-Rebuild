@@ -21,10 +21,10 @@ _INICIO_BICO
 _INICIO_FIM
 CHECK_POS NOME=etapas
 CHECK_SOAK
-; peça encostada na borda da frente: a purga vai para a borda esquerda
+; peça encostada na frente (com o cubo): a purga vai para trás, centralizada
 EXCLUDE_OBJECT_DEFINE NAME=borda CENTER=60,10 POLYGON=[[40,2],[80,2],[80,18],[40,18]]
 ADAPTIVE_PURGE
-CHECK_POS NOME=purga_esquerda
+CHECK_POS NOME=purga_atras
 M106 S128
 M106 P2 S128
 M106 P3 S255
