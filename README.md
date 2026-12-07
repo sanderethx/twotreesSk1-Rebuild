@@ -12,7 +12,7 @@ de fábrica e nenhuma extensão do Klipper fora do repositório oficial.
 | `config/` | `printer.cfg` dividido por assunto + `moonraker.conf` |
 | `system/` | Overlay da placa (tela, Wi-Fi AP6212, SPI), firmware do Wi-Fi, serviço de Wi-Fi do primeiro boot |
 | `scripts/` | `build_image.py` (imagem do cartão), `install.sh`, `harden.sh`, nginx do Mainsail |
-| `keys/` | Chave pública SSH autorizada no usuário `mks` |
+| `keys/` | `authorized_keys` (fora do git, crie a partir do `.exemplo`): suas chaves públicas SSH para o usuário `mks` |
 | `tests/` | Klipper em modo simulação com a configuração e as macros |
 | `docs/` | `instalacao.md`, `firmware.md`, `toolhead.md` |
 

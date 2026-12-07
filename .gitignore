@@ -4,3 +4,4 @@ __pycache__/
 tela/build/*
 !tela/build/sk1-tela.tft
 __pycache__/
+keys/authorized_keys

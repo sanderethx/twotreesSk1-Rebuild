@@ -66,9 +66,11 @@ fi
 usermod -aG sudo,dialout,tty,video $U
 chmod 755 $H          # nginx (www-data) precisa ler ~/mainsail
 install -d -m 700 -o $U -g $U $H/.ssh
-if ! grep -qF -f "$REPO/keys/authorized_keys" $H/.ssh/authorized_keys 2>/dev/null; then
+# keys/authorized_keys (fora do git): suas chaves públicas; sem ele o login por senha continua
+if [ -s "$REPO/keys/authorized_keys" ] && ! grep -qF -f "$REPO/keys/authorized_keys" $H/.ssh/authorized_keys 2>/dev/null; then
     cat "$REPO/keys/authorized_keys" >> $H/.ssh/authorized_keys
 fi
+touch $H/.ssh/authorized_keys
 chown $U:$U $H/.ssh/authorized_keys; chmod 600 $H/.ssh/authorized_keys
 chown -R $U:$U "$REPO"
 # Durante a instalação o mks usa sudo sem senha (os instaladores oficiais pedem)

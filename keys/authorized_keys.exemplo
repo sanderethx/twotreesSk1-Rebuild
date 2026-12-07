@@ -1,0 +1,3 @@
+# Copie para keys/authorized_keys (fora do git) e cole suas chaves públicas SSH,
+# uma por linha. O install.sh as autoriza no usuário mks; sem o arquivo o login
+# por senha continua. Ex.: ssh-ed25519 AAAA... meu-pc
