@@ -34,6 +34,3 @@ Começar por `docs/instalacao.md`.
 - **Diagnóstico de vibração:** só o nativo do Klipper (`SHAPER_CALIBRATE`,
   `TEST_RESONANCES` e `~/klipper/scripts/graph_accelerometer.py`). O Shake&Tune
   foi retirado: o teste de correias dele derrubava a placa ("Timer too close").
-
-Análises que levaram a essas decisões: `../ANALISE_INICIAL.md`,
-`../ANALISE_MKSCLIENT.md`, `../LEVANTAMENTO_IMPRESSORA.md`.
