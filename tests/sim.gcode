@@ -21,7 +21,7 @@ _INICIO_BICO
 _INICIO_FIM
 CHECK_POS NOME=etapas
 CHECK_SOAK
-; peça encostada na frente (com o cubo): a purga vai para trás, centralizada
+; peça em outro lugar: a purga continua na frente, no centro da mesa
 EXCLUDE_OBJECT_DEFINE NAME=borda CENTER=60,10 POLYGON=[[40,2],[80,2],[80,18],[40,18]]
 ADAPTIVE_PURGE
 CHECK_POS NOME=purga_atras
