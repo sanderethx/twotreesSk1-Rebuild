@@ -8,6 +8,16 @@
     "compatible_printers": [
         "TwoTrees SK1 0.4 - Sander-TTSK1"
     ],
+    "compatible_prints": [
+        "0.08mm Extra Fine @SK1 PETG - Sander-TTSK1",
+        "0.12mm Fine @SK1 PETG - Sander-TTSK1",
+        "0.16mm Optimal @SK1 PETG - Sander-TTSK1",
+        "0.20mm Quality @SK1 PETG - Sander-TTSK1",
+        "0.20mm Standard @SK1 PETG - Sander-TTSK1",
+        "0.24mm Draft @SK1 PETG - Sander-TTSK1",
+        "0.24mm HSpeed @SK1 PETG - Sander-TTSK1",
+        "0.28mm Extra Draft @SK1 PETG - Sander-TTSK1"
+    ],
     "complete_print_exhaust_fan_speed": [
         "45"
     ],
@@ -35,6 +45,9 @@
     "from": "User",
     "inherits": "Elegoo Rapid PETG @System",
     "name": "Elegoo Rapid PETG - Sander-TTSK1",
+    "support_material_interface_fan_speed": [
+        "100"
+    ],
     "type": "filament",
     "version": "2.3.2.51"
 }

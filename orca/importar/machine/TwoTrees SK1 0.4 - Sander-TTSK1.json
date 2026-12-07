@@ -2,7 +2,7 @@
     "auxiliary_fan": "1",
     "before_layer_change_gcode": ";BEFORE_LAYER_CHANGE\n;[layer_z]",
     "change_filament_gcode": "M600",
-    "default_print_profile": "0.20mm Standard @SK1 - Sander-TTSK1",
+    "default_print_profile": "0.20mm Standard @SK1 PLA - Sander-TTSK1",
     "from": "User",
     "host_type": "moonraker",
     "inherits": "TwoTrees SK1 0.4 nozzle",

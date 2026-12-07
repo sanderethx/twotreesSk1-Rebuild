@@ -4,7 +4,8 @@ Tudo com recursos nativos do Klipper. Rode os comandos pelo console do Mainsail.
 
 ## OrcaSlicer: perfil da impressora
 
-Os perfis "… - Sander-TTSK1" (impressora, 8 processos, PLA/PETG/ABS) saem de
+Os perfis "… - Sander-TTSK1" (impressora, 8 processos em versões PLA/PETG/ABS
+com o suporte de cada material, e os filamentos PLA/PETG/ABS) saem de
 `orca/gera_perfis.py --importar orca/importar` e entram no Orca por *Arquivo →
 Importar → Importar configurações*. Com a sincronização da nuvem ligada, não
 clique em *Salvar* num perfil aberto antes de importar: o Orca grava a cópia

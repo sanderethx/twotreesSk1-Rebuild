@@ -6,6 +6,8 @@ filamentos do Orca) e só guarda o que muda: limites da impressora (500 mm/s,
 10000 mm/s²), G-codes das macros (START_PRINT/END_PRINT/M600) e ajustes por
 material. Feche o OrcaSlicer antes de rodar.
 
+Processos em uma versão por material (PLA, PETG, ABS: suporte diferente).
+
 Uso: gera_perfis.py --importar PASTA   (arquivos para Arquivo → Importar → Importar configurações)
      gera_perfis.py PASTA_USUARIO_ORCA   (…/OrcaSlicer/user/<id>; só com a sincronização da nuvem desligada)
 """
@@ -39,7 +41,7 @@ MAQUINA_JSON = {
     "print_host": "192.168.1.100",
     "printer_extruder_id": ["1"],
     "printer_extruder_variant": ["Direct Drive Standard"],
-    "default_print_profile": "0.20mm Standard @SK1" + SUFIXO,
+    "default_print_profile": "0.20mm Standard @SK1 PLA" + SUFIXO,
     "machine_start_gcode": (
         "SET_PRINT_STATS_INFO TOTAL_LAYER_COUNT={total_layer_count}\n"
         "START_PRINT BED={bed_temperature_initial_layer_single} "
@@ -87,6 +89,38 @@ PROCESSO_EXTRA = {
     "0.20mm Quality @SK1": QUALIDADE,
 }
 
+# Suporte por material (no Orca a folga e a interface ficam no processo, não no
+# filamento): cada processo sai em uma versão por material, e cada filamento só
+# aparece com os processos do seu material. O padrão de fábrica (folga 0,2,
+# interface maciça, XY 0,21) soldava o suporte no PETG (2026-12-06).
+MATERIAIS = {
+    "PLA": {
+        "support_top_z_distance": "0.2",
+        "support_interface_top_layers": "2",
+        "support_interface_spacing": "0.2",       # 0 = interface maciça, difícil de soltar
+        "support_object_xy_distance": "0.35",
+    },
+    "PETG": {                                     # PETG gruda em si mesmo: mais folga
+        "support_top_z_distance": "0.25",
+        "support_bottom_z_distance": "0.25",
+        "support_interface_top_layers": "2",
+        "support_interface_spacing": "0.4",
+        "support_object_xy_distance": "0.6",
+    },
+    "ABS": {
+        "support_top_z_distance": "0.2",
+        "support_interface_top_layers": "2",
+        "support_interface_spacing": "0.3",
+        "support_object_xy_distance": "0.4",
+    },
+}
+
+
+def processo(base, material):
+    """'0.20mm Standard @SK1' + 'PETG' -> '0.20mm Standard @SK1 PETG - Sander-TTSK1'"""
+    return f"{base} {material}{SUFIXO}"
+
+
 PLACAS = ("cool_plate_temp", "eng_plate_temp", "hot_plate_temp", "textured_plate_temp",
           "supertack_plate_temp", "textured_cool_plate_temp")
 
@@ -100,7 +134,7 @@ def placas(temp, inicial=None):
 
 
 FILAMENTOS = {
-    "Elegoo PLA Plus": ("Generic PLA @System", "RcBNzytWgwRrwXXz", dict(placas(55), **{
+    "Elegoo PLA Plus": ("PLA", "Generic PLA @System", "RcBNzytWgwRrwXXz", dict(placas(55), **{
         "filament_vendor": ["Elegoo"],
         "filament_type": ["PLA"],
         "filament_density": ["1.24"],
@@ -114,22 +148,24 @@ FILAMENTOS = {
         "nozzle_temperature_range_low": ["200"],
         "nozzle_temperature_range_high": ["230"],
         "additional_cooling_fan_speed": ["50"],      # lateral: máxima (PLA)
+        "support_material_interface_fan_speed": ["100"],  # interface do suporte bem resfriada: solta fácil
         "activate_air_filtration": ["1"],            # HEPA baixinho no PLA
         "during_print_exhaust_fan_speed": ["10"],
         "complete_print_exhaust_fan_speed": ["10"],
         "default_filament_colour": ["#FFFFFF"],
     })),
-    "Elegoo Rapid PETG": ("Elegoo Rapid PETG @System", "uUQSVOvP8tAaDqvB", {
+    "Elegoo Rapid PETG": ("PETG", "Elegoo Rapid PETG @System", "uUQSVOvP8tAaDqvB", {
         "filament_vendor": ["Elegoo"],
         "filament_cost": ["118"],
         "filament_max_volumetric_speed": ["12"],   # 16 falhava no preenchimento a 300 mm/s (2026-12-06)
         "additional_cooling_fan_speed": ["30"],      # lateral: média (PETG, pouco vento p/ adesão entre camadas)
+        "support_material_interface_fan_speed": ["100"],  # interface fria não funde na peça
         "activate_air_filtration": ["1"],
         "during_print_exhaust_fan_speed": ["45"],
         "complete_print_exhaust_fan_speed": ["45"],
         "default_filament_colour": ["#FFFFFF"],
     }),
-    "ABS Voolt3d": ("Generic ABS @System", "W0LP8Ah5MHMzogvV", dict(placas(100), **{
+    "ABS Voolt3d": ("ABS", "Generic ABS @System", "W0LP8Ah5MHMzogvV", dict(placas(100), **{
         # mesa da SK1 limitada a 102 °C no Klipper (heater_bed max_temp): nada acima de 100
         "filament_vendor": ["VOOLT3D"],
         "nozzle_temperature": ["220"],
@@ -171,17 +207,20 @@ def main():
     grava(os.path.join(raiz, "machine"), MAQUINA,
           dict(MAQUINA_JSON, name=MAQUINA, **{"from": "User", "version": VERSAO}),
           "oYYnPwOmTTN2p6y2", user_id)
-    for base, sid in PROCESSOS.items():
-        nome = base + SUFIXO
-        dados = dict(PROCESSO_COMUM, **PROCESSO_EXTRA.get(base, {}))
-        dados.update({"name": nome, "inherits": base, "print_settings_id": nome,
-                      "from": "User", "version": VERSAO})
-        grava(os.path.join(raiz, "process"), nome, dados, sid, user_id)
-    for nome_base, (pai, sid, ajustes) in FILAMENTOS.items():
+    for material, suporte in MATERIAIS.items():
+        for base, sid in PROCESSOS.items():
+            nome = processo(base, material)
+            dados = dict(PROCESSO_COMUM, **PROCESSO_EXTRA.get(base, {}), **suporte)
+            dados.update({"name": nome, "inherits": base, "print_settings_id": nome,
+                          "from": "User", "version": VERSAO})
+            grava(os.path.join(raiz, "process"), nome, dados, sid, user_id)
+    for nome_base, (material, pai, sid, ajustes) in FILAMENTOS.items():
         nome = nome_base + SUFIXO
         dados = dict(ajustes)
         dados.update({"name": nome, "inherits": pai, "filament_settings_id": [nome],
                       "compatible_printers": [MAQUINA],
+                      # só com os processos do mesmo material (suporte certo)
+                      "compatible_prints": [processo(b, material) for b in PROCESSOS],
                       "filament_extruder_variant": ["Direct Drive Standard"],
                       "from": "User", "version": VERSAO})
         grava(os.path.join(raiz, "filament"), nome, dados, sid, user_id)
