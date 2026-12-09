@@ -22,9 +22,9 @@ nivelamento dos 3 cantos se perdem. O arquivo gerado:
   5. aquece o bico, faz uma linha de purga junto ao ponto livre, sobe acima da peça,
      vai ao último ponto do G-code e continua do byte exato em que parou.
 
-Um ponto é livre quando bico, sonda e purga ficam a FOLGA mm das peças e, se a peça é
-mais alta que PORTICO_ALT, a faixa do eixo X (PORTICO_Y em volta do bico, todo o X) não
-passa por cima de nenhuma peça: ao medir, a mesa sobe até o bico e leva a peça junto.
+Um ponto é livre quando o cabeçote (CABECOTE + MARGEM), também ao varrer a purga, não fica
+sobre nenhuma peça e, se a peça é mais alta que PORTICO_ALT, a faixa da viga do X (PORTICO_Y,
+todo o X) não passa sobre nenhuma: ao medir, a mesa sobe até o bico e leva a peça junto.
 
 Só usa a biblioteca padrão do Python (HTTP no Moonraker em 127.0.0.1:7125).
 
@@ -53,12 +53,15 @@ MARCA = "; sk1-retomada "
 
 INTERVALO = 2.0          # s entre consultas
 GRAVA_A_CADA = 5.0       # s entre gravações em disco durante a impressão
-FOLGA = 60.0             # mm entre bico/sonda/purga e qualquer peça (corpo do cabeçote)
-# Eixo X (viga + cabeçote): ocupa todo o X numa faixa de Y em volta do bico (+ = fundo).
-# Ao medir, a mesa sobe até o bico; peça mais alta que PORTICO_ALT dentro dessa faixa
-# bateria na viga. Valores conservadores até medir na SK1 (ver docs/retomada.md).
-PORTICO_Y = (-45.0, 75.0)
-PORTICO_ALT = 10.0       # mm do bico até o ponto mais baixo da viga/cabeçote fora do bico
+# Medidas da SK1 (2026-12-09, régua), em mm em relação à ponta do bico; + = direita/fundo.
+# Contorno do cabeçote visto de cima (esquerda, direita, frente, trás): nenhuma peça
+# pode ficar embaixo dele quando a mesa sobe até o bico. O "trás" inclui a viga.
+CABECOTE = (-25.0, 35.0, -30.0, 50.0)
+MARGEM = 5.0             # mm somados a todas as medidas
+# A viga do X ocupa todo o X na faixa de Y do cabeçote e fica 80 mm acima da ponta do
+# bico: peça mais alta que isso (menos a margem) não pode estar nessa faixa.
+PORTICO_Y = (CABECOTE[2] - MARGEM, CABECOTE[3] + MARGEM)
+PORTICO_ALT = 80.0 - MARGEM
 Z_CORRENTE_BAIXA = 0.3   # A nos motores Z no home de X/Y (mesa já no fundo: só patina)
 ESPERA_MESA = 300        # s de mesa quente antes de descer a sonda
 BICO_ESPERA = 150        # °C do bico enquanto a mesa aquece (não escorre)
@@ -280,6 +283,31 @@ def folga_de(pontos, pols):
     return min((dist_ponto_poligono(p, pol) for p in pontos for pol in pols), default=math.inf)
 
 
+def _cruzam(a, b, c, d):
+    """Os segmentos ab e cd se cruzam?"""
+    def lado(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+    return (lado(a, b, c) * lado(a, b, d) < 0) and (lado(c, d, a) * lado(c, d, b) < 0)
+
+
+def dist_poligonos(a, b):
+    """Menor distância entre dois polígonos (0 se encostam ou se sobrepõem)."""
+    na, nb = len(a), len(b)
+    for i in range(na):
+        for j in range(nb):
+            if _cruzam(a[i], a[(i + 1) % na], b[j], b[(j + 1) % nb]):
+                return 0.0
+    return min(min(dist_ponto_poligono(p, b) for p in a), min(dist_ponto_poligono(p, a) for p in b))
+
+
+def contorno_cabecote(bx, by, ate_x=None):
+    """Contorno do cabeçote (visto de cima) com o bico em (bx, by), ou varrendo até ate_x."""
+    x0 = min(bx, bx if ate_x is None else ate_x) + CABECOTE[0]
+    x1 = max(bx, bx if ate_x is None else ate_x) + CABECOTE[1]
+    y0, y1 = by + CABECOTE[2], by + CABECOTE[3]
+    return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+
+
 class Malha:
     """Malha (probed_matrix) em coordenadas da sonda = posição física na mesa."""
 
@@ -331,22 +359,24 @@ def sonda_na_chapa(maq, sx, sy):
     return x0 - 0.01 <= sx <= x1 + 0.01 and y0 - 0.01 <= sy <= y1 + 0.01
 
 
-def folga_ponto(maq, pols, bx, by, altura, extra=(), na_chapa=True):
-    """Folga (mm) das peças para medir com o bico em (bx, by); -1 se não dá para medir ali."""
+def folga_ponto(maq, pols, bx, by, altura, purga_x=None, na_chapa=True):
+    """Folga (mm) entre o cabeçote e as peças com o bico em (bx, by), descendo até a mesa
+    (e varrendo a purga até purga_x); -1 se não dá para medir ali."""
     ox, oy = maq["sonda_off"]
-    sx, sy = bx + ox, by + oy
-    if (na_chapa and not sonda_na_chapa(maq, sx, sy)) or bate_no_portico(by, pols, altura):
+    if (na_chapa and not sonda_na_chapa(maq, bx + ox, by + oy)) or bate_no_portico(by, pols, altura):
         return -1.0
-    return folga_de([(bx, by), (sx, sy), *extra], pols)
+    cab = contorno_cabecote(bx, by, purga_x)
+    fol = min((dist_poligonos(cab, pol) for pol in pols), default=math.inf)
+    return fol if fol >= MARGEM else -1.0
 
 
 def escolhe_ponto(maq, pols, malhas, altura=0.0):
     """Ponto livre para referenciar o Z e fazer a purga, em qualquer lugar da mesa.
 
-    Bico, sonda e purga a FOLGA mm do contorno das peças; com peça mais alta que
-    PORTICO_ALT, a faixa da viga do X (PORTICO_Y) não pode passar sobre nenhuma peça.
-    Entre os pontos válidos: altura da mesa conhecida (malha), folga, mais à frente
-    (a purga fica à vista), mais à esquerda."""
+    O cabeçote (CABECOTE + MARGEM), inclusive varrendo a purga, não pode ficar sobre
+    nenhuma peça; com peça mais alta que PORTICO_ALT, a faixa da viga do X (PORTICO_Y)
+    também não. Entre os pontos válidos: altura da mesa conhecida (malha), folga até
+    30 mm, mais à frente (a purga fica à vista), mais à esquerda."""
     (xmin, ymin), (xmax, ymax) = maq["limites"]
     cands = []
     for bx in [xmin + 5 + i * 10 for i in range(int((xmax - xmin - 10) / 10) + 1)]:
@@ -355,12 +385,12 @@ def escolhe_ponto(maq, pols, malhas, altura=0.0):
         if not xmin + 2 <= px <= xmax - 2:
             continue
         for by in [ymin + i * 5 for i in range(int((ymax - ymin) / 5) + 1)]:
-            fol = folga_ponto(maq, pols, bx, by, altura, [(px, by)])
-            if fol < FOLGA:
+            fol = folga_ponto(maq, pols, bx, by, altura, px)
+            if fol < 0:
                 continue
             sx, sy = bx + maq["sonda_off"][0], by + maq["sonda_off"][1]
             na_malha = any(mm and mm.contem(sx, sy) for mm in malhas)
-            cands.append((na_malha, min(fol, FOLGA + 30), -by, -bx, bx, by, px))
+            cands.append((na_malha, min(fol, 30.0), -by, -bx, bx, by, px))
     if not cands:
         return None
     cands.sort(reverse=True)
@@ -371,8 +401,8 @@ def escolhe_ponto(maq, pols, malhas, altura=0.0):
 
 def z_tilt_livre(maq, pols, altura):
     """Os pontos do Z_TILT_ADJUST (coordenadas do bico) estão livres para medir?"""
-    ruins = [p for p in maq.get("z_tilt", [])
-             if folga_ponto(maq, pols, p[0], p[1], altura, na_chapa=False) < FOLGA]   # a config já os valida
+    ruins = [p for p in maq.get("z_tilt", [])                  # a config já os valida na chapa
+             if folga_ponto(maq, pols, p[0], p[1], altura, na_chapa=False) < 0]
     return bool(maq.get("z_tilt")) and not ruins, ruins
 
 
@@ -456,7 +486,7 @@ def gera(est, maq, saida_dir=None):
       f" em {est.get('hora', '?')}.")
     a(f"; Z medido com o bico em X{bx:.1f} Y{by:.1f}; Z_TILT {'refeito' if tilt_ok else 'NAO refeito'}.")
     a(f"; Ponto livre: bico em X{bx:.1f} Y{by:.1f}, sonda em X{sx:.1f} Y{sy:.1f}"
-      f" (folga de {ponto['folga']:.0f} mm das peças).")
+      f" (cabeçote a {ponto['folga']:.0f} mm das peças).")
     a(f"; Altura da mesa nesse ponto: {dz_ponto:+.3f} mm ({fonte}); fade {fade:.2f};"
       f" SET_GCODE_OFFSET Z={offset:+.3f}.")
     for av in avisos:

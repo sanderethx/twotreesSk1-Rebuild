@@ -75,7 +75,7 @@ def caso(nome, caixa, camadas, espera):
         cab = R.origem_de(destino)
         confere(cab and cab[1] == pos and bdest[cab[2]:] == borig[pos:], "continua do byte exato")
         bx, by = info["ponto"]["bico"]
-        confere(info["ponto"]["folga"] >= R.FOLGA, f"ponto livre X{bx} Y{by} (folga {info['ponto']['folga']:.0f})")
+        confere(info["ponto"]["folga"] >= R.MARGEM, f"ponto livre X{bx} Y{by} (folga {info['ponto']['folga']:.0f})")
         confere(("Z_TILT_ADJUST" in txt) == espera["tilt"], f"Z_TILT_ADJUST {'refeito' if espera['tilt'] else 'pulado'}")
         confere("SET_FAN_SPEED FAN=Side_fan SPEED=0.50" in txt
                 and "SET_FAN_SPEED FAN=Filter_fan SPEED=0.45" in txt, "ventoinhas lateral e filtro")
@@ -88,10 +88,11 @@ def caso(nome, caixa, camadas, espera):
 
 
 caso("peça baixa à direita, longe dos pontos do Z_TILT", (180, 90, 200, 110), 40, dict(tilt=True))
-caso("peça baixa no centro (perto do ponto do fundo do Z_TILT)", (100, 100, 150, 150), 40, dict(tilt=False))
+caso("peça baixa no centro", (100, 100, 150, 150), 40, dict(tilt=True))
+caso("peça baixa no canto da frente (embaixo de um ponto do Z_TILT)", (20, 20, 60, 60), 40, dict(tilt=False))
 caso("peça alta no centro, entre as faixas da viga nos pontos do Z_TILT", (100, 90, 150, 140), 400, dict(tilt=True))
 caso("peça alta no fundo (viga do X no ponto do fundo)", (100, 150, 150, 190), 400, dict(tilt=False))
-caso("peça alta na frente", (60, 10, 200, 60), 400, dict(tilt=False, y_min=60 + 45))
+caso("peça alta na frente", (60, 10, 200, 60), 400, dict(tilt=False, y_min=60 + 35))
 caso("peça cobrindo a mesa", (10, 10, 246, 246), 40, dict(erro="sem ponto livre"))
 print("FALHAS:", falhas)
 sys.exit(1 if falhas else 0)

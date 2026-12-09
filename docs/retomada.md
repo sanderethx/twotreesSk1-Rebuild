@@ -51,23 +51,30 @@ O arquivo faz, nesta ordem:
 
 ### Ponto livre
 
-Ao medir, a mesa sobe até o bico e leva a peça junto. Por isso um ponto só é livre se:
+Ao medir, a mesa sobe até o bico e leva a peça junto. Medidas da SK1, a partir da ponta do
+bico (régua, 2026-12-09):
 
-- bico, sonda e purga ficam a pelo menos **60 mm** do contorno das peças (o
-  `EXCLUDE_OBJECT_DEFINE`, ou a área já impressa);
-- com peça mais alta que **10 mm**, a faixa da viga do X não passa sobre nenhuma peça. A
-  faixa vai de 45 mm à frente a 75 mm atrás do bico, em todo o X.
+| Medida | Valor |
+|---|---|
+| Cabeçote para a esquerda / direita | 25 / 35 mm |
+| Cabeçote para a frente / viga para trás | 30 / 50 mm |
+| Ponto mais baixo da viga do X acima da ponta do bico | 80 mm |
+
+Com 5 mm de margem em todas, um ponto só é livre se:
+
+- o contorno do cabeçote visto de cima, também ao andar a purga, fica a 5 mm ou mais de
+  todas as peças (o `EXCLUDE_OBJECT_DEFINE`, ou a área já impressa);
+- com peça mais alta que **75 mm**, a faixa da viga do X (35 mm à frente a 55 mm atrás do
+  bico, em todo o X) não passa sobre nenhuma peça.
 
 Entre os pontos livres, prefere o que está dentro da malha, depois o mais à frente
 (a purga fica à vista) e depois o mais à esquerda.
 
 Os pontos do `Z_TILT_ADJUST` passam pela mesma regra. Se algum estiver perto da peça, o
-nivelamento não é refeito e o console avisa para conferir a primeira camada.
+nivelamento não é refeito e o console avisa para conferir a primeira camada. O ponto do
+fundo (X136,9 Y200,8) fica no meio da mesa, então peças no centro-fundo costumam bloqueá-lo.
 
-> Os valores de 60 mm, da faixa da viga e dos 10 mm são **conservadores**. Para
-> ajustá-los, meça na SK1: a distância do bico até a ponta mais larga do cabeçote, a
-> faixa em Y que a viga do X ocupa e a altura da viga acima da ponta do bico. Depois
-> altere `FOLGA`, `PORTICO_Y` e `PORTICO_ALT` no topo do `sk1_retomada.py`.
+As medidas ficam em `CABECOTE`, `MARGEM` e `PORTICO_ALT`, no topo do `sk1_retomada.py`.
 
 Se a retomada também for interrompida, a próxima volta ao arquivo original, sem acumular
 compensações. Quando a impressão termina, o `RETOMAR_…` é apagado. Se ela for cancelada, o
