@@ -61,10 +61,8 @@ systemctl show -p RuntimeWatchdogUSec
 # ramoops (overlay sk1.dts): o systemd-pstore carrega o módulo antes de arquivar
 # o oops/pânico guardado na RAM para /var/lib/systemd/pstore/.
 install -d /etc/systemd/system/systemd-pstore.service.d
-printf "[Unit]
-Wants=modprobe@ramoops.service
-After=modprobe@ramoops.service
-" \n    > /etc/systemd/system/systemd-pstore.service.d/ramoops.conf
+printf '[Unit]\nWants=modprobe@ramoops.service\nAfter=modprobe@ramoops.service\n' \
+    > /etc/systemd/system/systemd-pstore.service.d/ramoops.conf
 systemctl daemon-reload
 
 sync
