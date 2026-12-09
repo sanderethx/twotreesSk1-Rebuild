@@ -2,7 +2,7 @@
 """Teste do gerador da retomada (retomada/sk1_retomada.py) sem impressora.
 
 Gera G-codes falsos (estilo Orca), corta no meio e confere o RETOMAR_ gerado:
-ponto livre longe da peça, Z_TILT só com os pontos livres, ventoinhas da SK1, byte exato.
+ponto livre (contorno do cabeçote e viga do X), mesa descida antes do home, ventoinhas da SK1, byte exato.
 Uso: python3 tests/teste_retomada.py
 """
 import json
@@ -20,8 +20,6 @@ MAQ = dict(
     z_offset=1.565, sonda_off=(-8.9, 25.2), home_sonda=(128 - 8.9, 128 + 25.2),
     limites=((0, 0), (256, 256)), zmax=256, fade=(1.0, 10.0), perfis={},
     area_sonda=((6.1, 30.2), (242.1, 251)),
-    z_tilt=[(38.9, 4.8), (234.9, 4.8), (136.9, 200.8)],
-    motores_z={"stepper_z": 1.0, "stepper_z1": 1.0, "stepper_z2": 1.0},
 )
 falhas = 0
 
@@ -76,23 +74,24 @@ def caso(nome, caixa, camadas, espera):
         confere(cab and cab[1] == pos and bdest[cab[2]:] == borig[pos:], "continua do byte exato")
         bx, by = info["ponto"]["bico"]
         confere(info["ponto"]["folga"] >= R.MARGEM, f"ponto livre X{bx} Y{by} (folga {info['ponto']['folga']:.0f})")
-        confere(("Z_TILT_ADJUST" in txt) == espera["tilt"], f"Z_TILT_ADJUST {'refeito' if espera['tilt'] else 'pulado'}")
         confere("SET_FAN_SPEED FAN=Side_fan SPEED=0.50" in txt
                 and "SET_FAN_SPEED FAN=Filter_fan SPEED=0.45" in txt, "ventoinhas lateral e filtro")
         confere("M106 S200" in txt, "ventoinha da peça")
-        confere(txt.index("SET_TMC_CURRENT STEPPER=stepper_z CURRENT=0.3") < txt.index("G28 X Y")
-                < txt.index("SET_TMC_CURRENT STEPPER=stepper_z CURRENT=1"), "Z em corrente baixa só no G28 X Y")
+        z_ini = f"SET_KINEMATIC_POSITION Z={camadas * 0.1:.3f}"
+        confere(txt.index(z_ini) < txt.index("G1 Z") < txt.index("G28 X Y") < txt.index("PROBE"),
+                "desce a mesa a partir da altura da peça antes do home de X/Y")
+        confere("Z_TILT" not in txt and "SET_TMC_CURRENT" not in txt, "sem Z_TILT (a mesa não cai)")
         confere("BED_MESH_CLEAR" in txt and "EXCLUDE_OBJECT_START NAME=caixa" in txt, "malha limpa, objeto ativo")
         if "y_min" in espera:
             confere(by >= espera["y_min"], f"bico em Y >= {espera['y_min']}")
 
 
-caso("peça baixa à direita, longe dos pontos do Z_TILT", (180, 90, 200, 110), 40, dict(tilt=True))
-caso("peça baixa no centro", (100, 100, 150, 150), 40, dict(tilt=True))
-caso("peça baixa no canto da frente (embaixo de um ponto do Z_TILT)", (20, 20, 60, 60), 40, dict(tilt=False))
-caso("peça alta no centro, entre as faixas da viga nos pontos do Z_TILT", (100, 90, 150, 140), 400, dict(tilt=True))
-caso("peça alta no fundo (viga do X no ponto do fundo)", (100, 150, 150, 190), 400, dict(tilt=False))
-caso("peça alta na frente", (60, 10, 200, 60), 400, dict(tilt=False, y_min=60 + 35))
+caso("peça baixa à direita", (180, 90, 200, 110), 40, dict())
+caso("peça baixa no centro", (100, 100, 150, 150), 40, dict())
+caso("peça baixa no canto da frente", (20, 20, 60, 60), 40, dict())
+caso("peça alta no centro", (100, 90, 150, 140), 400, dict())
+caso("peça alta no fundo", (100, 150, 150, 190), 400, dict())
+caso("peça alta na frente", (60, 10, 200, 60), 400, dict(y_min=60 + 35))
 caso("peça cobrindo a mesa", (10, 10, 246, 246), 40, dict(erro="sem ponto livre"))
 print("FALHAS:", falhas)
 sys.exit(1 if falhas else 0)

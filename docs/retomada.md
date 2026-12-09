@@ -5,12 +5,12 @@ Klipper. A mesma ideia da Neptune 4 Max, adaptada à mecânica da SK1.
 
 ## O que muda na SK1
 
-A SK1 é CoreXY: o cabeçote anda em X/Y e a **mesa sobe e desce** em Z, com 3 motores e
-correias. Sem os motores ligados, **a mesa cai**. Isso acontece na queda de energia, no
-erro do Klipper e no MCU em shutdown. Por isso a retomada:
+A SK1 é CoreXY: o cabeçote anda em X/Y e a **mesa sobe e desce** em Z. Sem os motores
+ligados, a mesa **fica parada** onde estava: o bico continua logo acima da peça e o
+nivelamento dos 3 cantos não muda. Por isso a retomada:
 
-- não confia na altura de antes: mede o Z de novo com a sonda;
-- refaz o `Z_TILT_ADJUST`, porque os 3 cantos podem ter caído de forma desigual;
+- desce a mesa antes de mexer o cabeçote, para o bico não arrastar na peça;
+- não refaz o `Z_TILT_ADJUST`: o nivelamento continua o mesmo;
 - nunca usa o `G28 Z`, que mede no centro da mesa, em cima da peça.
 
 ## Como funciona
@@ -33,21 +33,17 @@ o `RETOMAR_…`**. Antes, confira se a peça continua firme na mesa.
 O arquivo faz, nesta ordem:
 
 1. Acende a luz, limpa a malha e aquece a mesa (o bico só a 150 °C).
-2. Faz o home de X/Y.
-   - O `homing_override` desce a mesa 5 mm antes.
-   - Nessa hora os motores Z ficam em corrente baixa (0,3 A): se a mesa já está no
-     fundo, eles só patinam.
+2. Desce a mesa 10 mm a partir da altura da peça e faz o home de X/Y (o
+   `homing_override` desce mais 5 mm antes).
 3. Vai a um **ponto livre** da mesa e espera a mesa estabilizar por 5 min.
-4. Mede o Z nesse ponto com a sonda (`PROBE`), subindo a mesa desde o fundo.
-5. Se os 3 pontos do `[z_tilt]` estão livres, roda o `Z_TILT_ADJUST` com o bico acima da
-   peça (no mínimo a 25 mm) e mede o Z de novo no ponto livre.
-6. Compensa a diferença de altura da mesa entre o ponto livre e o centro, onde o Z foi
+4. Mede o Z nesse ponto com a sonda (`PROBE`).
+5. Compensa a diferença de altura da mesa entre o ponto livre e o centro, onde o Z foi
    medido no início da impressão. A diferença vem da malha da própria impressão ou da
    malha de referência `retomada`.
-7. Aquece o bico e faz uma linha de purga de 40 mm junto ao ponto livre.
-8. Sobe acima da peça e vai até a última posição do G-code. Lá, restaura as ventoinhas,
+6. Aquece o bico e faz uma linha de purga de 40 mm junto ao ponto livre.
+7. Sobe acima da peça e vai até a última posição do G-code. Lá, restaura as ventoinhas,
    o modo de extrusão, a retração, o objeto ativo e a velocidade.
-9. Continua **do byte exato** onde parou.
+8. Continua **do byte exato** onde parou.
 
 ### Ponto livre
 
@@ -69,10 +65,6 @@ Com 5 mm de margem em todas, um ponto só é livre se:
 
 Entre os pontos livres, prefere o que está dentro da malha, depois o mais à frente
 (a purga fica à vista) e depois o mais à esquerda.
-
-Os pontos do `Z_TILT_ADJUST` passam pela mesma regra. Se algum estiver perto da peça, o
-nivelamento não é refeito e o console avisa para conferir a primeira camada. O ponto do
-fundo (X136,9 Y200,8) fica no meio da mesa, então peças no centro-fundo costumam bloqueá-lo.
 
 As medidas ficam em `CABECOTE`, `MARGEM` e `PORTICO_ALT`, no topo do `sk1_retomada.py`.
 
@@ -98,8 +90,6 @@ impressão, e o arquivo avisa para conferir a primeira camada.
   do movimento. Por isso, um trecho curto pode ser repetido ou pulado.
 - Abaixo do `fade_end` (10 mm), a compensação da malha só vale no ponto da retomada. Em
   peças baixas, confira a primeira camada retomada.
-- Se um canto da mesa caiu mais de ~30 mm abaixo dos outros, o `Z_TILT_ADJUST` não alcança a
-  mesa e para com erro. Nada bate; nivele a mesa à mão e rode o `RETOMAR_…` de novo.
 - Se não houver ponto livre (peça que ocupa quase toda a mesa), o arquivo não é gerado e o
   console avisa.
 

@@ -6,20 +6,18 @@ arquivo G-code e o estado da máquina. Se a impressão termina sem "complete" ou
 "cancelled" (o Klipper deu erro, ou a placa travou/desligou e voltou), gera em
 ~/printer_data/gcodes um arquivo RETOMAR_<nome>.gcode.
 
-Na SK1 (CoreXY, mesa sobe e desce em Z com 3 motores e correias) a mesa CAI quando os
-motores desligam (queda de energia, erro do Klipper, MCU em shutdown). A altura real e o
-nivelamento dos 3 cantos se perdem. O arquivo gerado:
+Na SK1 (CoreXY, mesa sobe e desce em Z com 3 motores e correias) a mesa NÃO cai sem os
+motores: ela fica onde parou, com o bico logo acima da peça, e o nivelamento dos 3 cantos
+se mantém. O arquivo gerado:
 
-  1. aquece a mesa, faz o home de X/Y (o homing_override desce a mesa 5 mm, com o Z em
-     corrente baixa para só patinar se ela já estiver no fundo);
+  1. aquece a mesa, desce a mesa 10 mm (mais 5 mm do homing_override) e faz o home de X/Y;
   2. vai a um ponto LIVRE da mesa, longe das peças (polígonos do EXCLUDE_OBJECT, ou o
      contorno do que foi impresso), espera a mesa estabilizar e desce a sonda para
      referenciar o Z;
-  3. refaz o Z_TILT_ADJUST acima da peça, se os 3 pontos dele estiverem livres;
-  4. referencia o Z de novo no ponto livre e compensa a diferença de altura entre esse
-     ponto e o centro (onde o Z foi referenciado no início da impressão), pela malha da
-     própria impressão ou pela malha de referência "retomada" (CALIBRAR_RETOMADA);
-  5. aquece o bico, faz uma linha de purga junto ao ponto livre, sobe acima da peça,
+  3. compensa a diferença de altura entre esse ponto e o centro (onde o Z foi referenciado
+     no início da impressão), pela malha da própria impressão ou pela malha de referência
+     "retomada" (CALIBRAR_RETOMADA);
+  4. aquece o bico, faz uma linha de purga junto ao ponto livre, sobe acima da peça,
      vai ao último ponto do G-code e continua do byte exato em que parou.
 
 Um ponto é livre quando o cabeçote (CABECOTE + MARGEM), também ao varrer a purga, não fica
@@ -62,7 +60,6 @@ MARGEM = 5.0             # mm somados a todas as medidas
 # bico: peça mais alta que isso (menos a margem) não pode estar nessa faixa.
 PORTICO_Y = (CABECOTE[2] - MARGEM, CABECOTE[3] + MARGEM)
 PORTICO_ALT = 80.0 - MARGEM
-Z_CORRENTE_BAIXA = 0.3   # A nos motores Z no home de X/Y (mesa já no fundo: só patina)
 ESPERA_MESA = 300        # s de mesa quente antes de descer a sonda
 BICO_ESPERA = 150        # °C do bico enquanto a mesa aquece (não escorre)
 PURGA_MM = 40.0
@@ -399,13 +396,6 @@ def escolhe_ponto(maq, pols, malhas, altura=0.0):
     return dict(bico=(bx, by), sonda=(bx + ox, by + oy), purga_x=px, folga=fol)
 
 
-def z_tilt_livre(maq, pols, altura):
-    """Os pontos do Z_TILT_ADJUST (coordenadas do bico) estão livres para medir?"""
-    ruins = [p for p in maq.get("z_tilt", [])                  # a config já os valida na chapa
-             if folga_ponto(maq, pols, p[0], p[1], altura, na_chapa=False) < 0]
-    return bool(maq.get("z_tilt")) and not ruins, ruins
-
-
 # ---------------------------------------------------------------- geração
 
 def gera(est, maq, saida_dir=None):
@@ -425,7 +415,6 @@ def gera(est, maq, saida_dir=None):
     ponto = escolhe_ponto(maq, pols, [m_imp, m_ref], altura)
     if not ponto:
         raise RuntimeError("sem ponto livre na mesa para medir o Z (a viga do X ou o cabecote bateria na peca)")
-    tilt_ok, tilt_ruins = z_tilt_livre(maq, pols, altura)
 
     # Altura da mesa no ponto livre, no referencial da impressão (Z=0 = mesa onde o
     # homing_override referenciou, no centro). Acima do fade_end a malha não compensava nada.
@@ -462,7 +451,7 @@ def gera(est, maq, saida_dir=None):
     z_topo = max(est.get("z_max", 0.0), z_res, st["z_camada"] or 0)
     (xmin, ymin), (xmax, ymax) = maq["limites"]
     zmax = maq["zmax"]
-    sobe = max(0.0, min(10.0, zmax - z_topo - 2))
+    sobe = max(0.0, min(10.0, zmax - z_topo - 7))    # + 5 mm do homing_override
     bx, by = ponto["bico"]
     vent = est.get("ventilador")
     vent_s = round(vent * 255) if vent is not None else (st["vent"] if st["vent"] is not None else 0)
@@ -473,18 +462,12 @@ def gera(est, maq, saida_dir=None):
             v = st[p] / 255
         if v is not None:
             ventoinhas.append((nome, v))
-    # bico acima de tudo o que já foi impresso, e com margem para a mesa torta (caiu desigual)
-    zseg = min(max(z_topo + 5.0, 25.0), zmax - 1.0)
-    if not tilt_ok:
-        pts = ", ".join(f"X{p[0]:g} Y{p[1]:g}" for p in tilt_ruins) or "sem [z_tilt]"
-        avisos.append(f"Z_TILT nao refeito (peca perto de {pts}): confira o nivelamento da mesa")
 
     c = []
     a = c.append
     a(f"; Retomada de {est['arquivo']}")
     a(f"; Parou no byte {pos} (camada {st['camada'] or '?'}/{st['total'] or '?'}, Z {z_res:.3f}),"
       f" em {est.get('hora', '?')}.")
-    a(f"; Z medido com o bico em X{bx:.1f} Y{by:.1f}; Z_TILT {'refeito' if tilt_ok else 'NAO refeito'}.")
     a(f"; Ponto livre: bico em X{bx:.1f} Y{by:.1f}, sonda em X{sx:.1f} Y{sy:.1f}"
       f" (cabeçote a {ponto['folga']:.0f} mm das peças).")
     a(f"; Altura da mesa nesse ponto: {dz_ponto:+.3f} mm ({fonte}); fade {fade:.2f};"
@@ -507,13 +490,12 @@ def gera(est, maq, saida_dir=None):
     for nome, v in ventoinhas:
         if nome == "Filter_fan":
             a(f"SET_FAN_SPEED FAN={nome} SPEED={v:.2f}")
-    # A mesa caiu quando os motores desligaram: Z desconhecido. O homing_override desce a
-    # mesa 5 mm antes do X/Y; com o Z em corrente baixa ela só patina se já estiver no fundo.
-    for nome in maq["motores_z"]:
-        a(f"SET_TMC_CURRENT STEPPER={nome} CURRENT={Z_CORRENTE_BAIXA:g}")
+    # A mesa da SK1 não cai sem os motores: continua onde parou, com o bico logo acima da
+    # peça. Desce a mesa antes de andar em X/Y (o homing_override desce mais 5 mm).
+    a(f"SET_KINEMATIC_POSITION Z={z_topo:.3f}")
+    a("G90")
+    a(f"G1 Z{z_topo + sobe:.3f} F300")
     a("G28 X Y")
-    for nome, cor in maq["motores_z"].items():
-        a(f"SET_TMC_CURRENT STEPPER={nome} CURRENT={cor:g}")
     a("G90")
     a(f"G1 X{bx:.2f} Y{by:.2f} F6000")
     a(f"M190 S{mesa:g}")
@@ -521,18 +503,9 @@ def gera(est, maq, saida_dir=None):
         a(f"M118 Retomada: mesa estabilizando {ESPERA_MESA // 60} min")
         a(f"G4 P{ESPERA_MESA * 1000}")
     a("M118 Retomada: medindo o Z no ponto livre")
-    a(f"SET_KINEMATIC_POSITION Z={zmax + 50:.0f}")   # a sonda pode subir a mesa desde o fundo
     a("PROBE SAMPLES=1")
     a(f"SET_KINEMATIC_POSITION Z={maq['z_offset']:.4f}")
-    a(f"G1 Z{zseg:.3f} F600")
-    if tilt_ok:
-        a("M118 Retomada: nivelando a mesa (Z_TILT)")
-        a(f"Z_TILT_ADJUST HORIZONTAL_MOVE_Z={zseg:.3f}")
-        a(f"G1 Z{zseg:.3f} F600")
-        a(f"G1 X{bx:.2f} Y{by:.2f} F6000")
-        a("PROBE SAMPLES=1")
-        a(f"SET_KINEMATIC_POSITION Z={maq['z_offset']:.4f}")
-    a(f"G1 Z{min(10.0, zseg):.3f} F600")
+    a("G1 Z10 F600")
     a(f"SET_GCODE_OFFSET Z={offset:.4f}")
     for av in avisos:
         a(f"M118 AVISO: {av}")
@@ -625,9 +598,6 @@ def dados_maquina():
         perfis=s["bed_mesh"].get("profiles", {}),
         # onde a sonda alcança a chapa (o mesh_min/max da config é em coordenadas da sonda)
         area_sonda=((mmin[0], mmin[1]), (mmax[0], mmax[1])),
-        z_tilt=[tuple(p) for p in cfg.get("z_tilt", {}).get("points", [])],
-        motores_z={k.split(" ", 1)[1]: v["run_current"] for k, v in sorted(cfg.items())
-                   if k.startswith("tmc") and " stepper_z" in k},
     )
 
 
