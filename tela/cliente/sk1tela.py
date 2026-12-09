@@ -330,6 +330,17 @@ class App:
             self.loop.create_task(self.anima_splash())
         self.sel = set()                    # o fundo novo apagou as seleções; desenha() refaz
         self.desenha()
+        # A TJC pode terminar de pintar o fundo novo depois de já ter recebido os textos
+        # e apagar parte deles; como o cache acha que já estão na tela, os valores só
+        # voltavam quando mudavam (segundos depois). Repinta com os últimos valores
+        # conhecidos logo após a troca de página (mesma correção da Neptune 4 Max).
+        if nome != "splash":
+            for atraso in (0.35, 1.2):
+                self.loop.call_later(atraso, self._refaz_pagina, nome)
+
+    def _refaz_pagina(self, nome):
+        if self.pagina == nome and not self.toque_ini:
+            self.refaz()
 
     def volta(self):
         destino = self.pilha.pop() if self.pilha else self.home()
