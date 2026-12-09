@@ -72,4 +72,27 @@
 			status = "disabled";
 		};
 	};
+
+	// ramoops: 1 MiB de RAM reservada (0x30000000, longe de onde o U-Boot
+	// carrega kernel/initrd/dtb) que sobrevive ao reset do watchdog. Se o
+	// kernel der oops/pânico, a mensagem fica guardada e, no boot seguinte,
+	// o systemd-pstore a copia para /var/lib/systemd/pstore/.
+	fragment@5 {
+		target-path = "/";
+		__overlay__ {
+			reserved-memory {
+				#address-cells = <2>;
+				#size-cells = <2>;
+				ranges;
+
+				sk1_ramoops: ramoops@30000000 {
+					compatible = "ramoops";
+					reg = <0x0 0x30000000 0x0 0x100000>;
+					record-size = <0x20000>;
+					console-size = <0>;
+					ecc-size = <16>;
+				};
+			};
+		};
+	};
 };

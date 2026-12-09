@@ -12,6 +12,7 @@
 # 4. Liga o watchdog de hardware do RK3328 (Synopsys DesignWare, /dev/watchdog):
 #    se o sistema travar, o systemd deixa de "alimentar" o watchdog e a placa
 #    reinicia sozinha em ~30 s, em vez de ficar parada até desligar na chave.
+# 5. ramoops: o pânico/oops fica guardado na RAM e vai para /var/lib/systemd/pstore/.
 #
 # Uso (na impressora): sudo bash ~/sk1/system/logs-watchdog.sh && sudo reboot
 set -euo pipefail
@@ -56,6 +57,15 @@ RebootWatchdogSec=2min
 EOF
 systemctl daemon-reexec
 systemctl show -p RuntimeWatchdogUSec
+
+# ramoops (overlay sk1.dts): o systemd-pstore carrega o módulo antes de arquivar
+# o oops/pânico guardado na RAM para /var/lib/systemd/pstore/.
+install -d /etc/systemd/system/systemd-pstore.service.d
+printf "[Unit]
+Wants=modprobe@ramoops.service
+After=modprobe@ramoops.service
+" \n    > /etc/systemd/system/systemd-pstore.service.d/ramoops.conf
+systemctl daemon-reload
 
 sync
 echo "Pronto (não precisa reiniciar). Após um travamento: journalctl -b -1"
