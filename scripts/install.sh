@@ -188,6 +188,7 @@ step "Retomada de impressão (sk1-retomada)"
 # ---------------------------------------------------------------------------
 step "Registros persistentes e watchdog"
 "$REPO/system/logs-watchdog.sh"
+"$REPO/system/watchdog-reset.sh"
 
 # ---------------------------------------------------------------------------
 step "Ajustes do sistema"

@@ -67,6 +67,7 @@ O `install.sh` copia o repositório para `/home/mks/sk1` e:
 - cria `~/printer_data` com a configuração deste repositório;
 - instala a tela (`sk1-tela`, com o Pillow no `klippy-env`);
 - liga os registros persistentes e o watchdog (`system/logs-watchdog.sh`);
+- faz o watchdog do RK3328 usar o 1º reset global, que reinicia a placa de verdade (`system/watchdog-reset.sh`; teste: `sudo bash ~/sk1/system/teste-watchdog.sh`, com a impressora parada);
 - roda `harden.sh` (SSH passa a aceitar só a chave).
 
 ## 5. Firmwares
