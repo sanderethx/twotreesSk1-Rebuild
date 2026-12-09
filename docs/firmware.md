@@ -9,7 +9,12 @@ Compilar na impressora (ou no PC, com o mesmo Klipper):
 ```
 
 Sempre com a impressora **parada**. Depois de atualizar o Klipper pela interface web,
-recompilar e regravar as duas placas.
+recompilar e regravar as duas placas. As duas têm Katapult (desde 2026-12-08), então
+um comando faz tudo, sem cartão, botões ou abrir nada:
+
+```bash
+bash ~/sk1/firmware/atualiza_mcus.sh   # compila, grava toolhead e placa-mãe, religa o Klipper
+```
 
 ## Toolhead (T1 THR V1.0, RP2040)
 
@@ -28,10 +33,13 @@ recompilar e regravar as duas placas.
 ### Gravar/atualizar o Klipper (pela UART, sem abrir o cabeçote)
 
 ```bash
-sudo systemctl stop klipper
-python3 ~/katapult/scripts/flashtool.py -d /dev/ttyS0 -b 250000 -r   # pede o Katapult
-python3 ~/katapult/scripts/flashtool.py -d /dev/ttyS0 -b 250000 -f ~/sk1/firmware/out/toolhead/klipper.bin
-sudo systemctl start klipper
+curl -X POST "localhost:7125/machine/services/stop?service=klipper"
+~/klippy-env/bin/python ~/katapult/scripts/flashtool.py -d /dev/ttyS0 -b 250000 -r   # pede o Katapult
+~/klippy-env/bin/python ~/katapult/scripts/flashtool.py -d /dev/ttyS0 -b 250000 -f ~/sk1/firmware/out/toolhead/klipper.bin
+curl -X POST "localhost:7125/machine/services/start?service=klipper"
+```
+
+O `python3` do sistema não tem o pyserial: usar o do `klippy-env`.
 ```
 
 Se o Klipper da toolhead não responder, entrar no Katapult com **duplo clique em
@@ -73,25 +81,31 @@ A TwoTrees fabricou duas variantes da SK1, identificadas pela primeira linha do
 `printer.cfg` de fábrica: `SK1_2.21704170L` ("L") e `SK1_2.23007221S` ("S").
 Esta configuração é da variante **S**.
 
-### A. Remoto, sem tirar nada (recomendado depois do primeiro uso)
+### Katapult (instalado em 2026-12-08)
 
-`firmware/flash_mainboard.py` registra a SK1 na ferramenta oficial do Klipper
-(`scripts/spi_flash`), que escreve o arquivo no cartão M-TF pela própria USB e
-reinicia a placa no bootloader. Exige um cartão no slot M-TF.
+O bootloader de fábrica da Makerbase (32 KiB, gravava pelo cartão M-TF) foi
+trocado pelo **Katapult** (`katapult-stm32f401.config`). O Klipper continua em
+`0x08008000`, então `mainboard-stm32f401.config` não mudou. Atualizar:
 
 ```bash
-sudo systemctl stop klipper
-~/klippy-env/bin/python ~/sk1/firmware/flash_mainboard.py ~/sk1/firmware/out/mainboard/klipper.bin
-sudo systemctl start klipper
+curl -X POST "localhost:7125/machine/services/stop?service=klipper"
+PY=~/klippy-env/bin/python; FT=~/katapult/scripts/flashtool.py
+$PY $FT -d /dev/serial/by-id/usb-Klipper_stm32f401xc_*-if00 -r          # pede o Katapult
+$PY $FT -d /dev/serial/by-id/usb-katapult_stm32f401xc_*-if00 -f ~/sk1/firmware/out/mainboard/klipper.bin
+curl -X POST "localhost:7125/machine/services/start?service=klipper"
 ```
 
-### B. Cartão no slot M-TF (manual)
+Se o Klipper da placa-mãe não responder, entrar no Katapult com **duplo clique
+no RESET do MCU** e repetir a segunda linha.
 
-Cartão FAT32 com `out/mainboard/klipper.bin` renomeado para
-`mks_skipr_mini.bin`; desligar, inserir no slot M-TF, ligar. Conferir depois se
-virou `mks_skipr_mini.CUR`.
+**Como foi instalado (sem botões):** `build_fw.sh katapult-mainboard` gera o
+`deployer.bin`. Renomeado para `mks_skipr_mini.bin` na raiz de um microSD FAT32
+no slot M-TF, o bootloader de fábrica o gravou em `0x08008000`; ao rodar, ele
+gravou o Katapult em `0x08000000` e ficou esperando o Klipper, gravado então
+pela USB. O modo DFU pelos botões não funcionou (o MCU reiniciava, mas voltava
+no Klipper: BOOT0 não ficava ativo). O cartão M-TF não é mais lido.
 
-### C. Modo DFU (plano B, se o cartão não funcionar)
+### C. Modo DFU (plano B: recuperação)
 
 Botões **BOOT0** e **RESET** (do MCU, ao lado do "H-RST" do host): segurar
 BOOT0, apertar RESET, soltar BOOT0. O STM32 aparece no próprio RK3328 como
@@ -107,7 +121,11 @@ dfu-util -a 0 -d 0483:df11 -s 0x08008000:leave -D klipper.bin
 
 ### Voltar ao firmware de fábrica
 
-Qualquer método acima com `Arquivos Originais/mks_skipr_mini.bin`.
+O bootloader de fábrica não foi copiado antes da troca (o DFU não entrou).
+Pelo DFU: gravar `out/katapult-mainboard/katapult.bin` em `0x08000000` (ou
+`firmware/dfu_mainboard.sh`, que também copia a flash) e o Klipper em
+`0x08008000`; o firmware original de fábrica (aplicação) está em
+`Arquivos Originais/mks_skipr_mini.bin`.
 
 ## Console de recuperação (USB-C "H-USB")
 

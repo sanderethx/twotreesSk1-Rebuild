@@ -5,6 +5,7 @@
 #   ./build_fw.sh mainboard    -> out/mainboard/klipper.bin
 #   ./build_fw.sh toolhead     -> out/toolhead/klipper.bin  (com Katapult)
 #   ./build_fw.sh katapult     -> out/katapult/katapult.uf2 (gravar 1x por USB)
+#   ./build_fw.sh katapult-mainboard -> out/katapult-mainboard/deployer.bin (1x pelo cartão M-TF)
 #   ./build_fw.sh all          -> mainboard + toolhead
 #
 # Não grava nada: só compila. A gravação está em docs/firmware.md.
@@ -36,6 +37,9 @@ case "${1:-}" in
     toolhead-nobootloader)
                build toolhead-nobootloader "$KLIPPER_DIR" "$HERE/toolhead-rp2040-nobootloader.config" klipper.uf2 ;;
     katapult)  build katapult "$KATAPULT_DIR" "$HERE/katapult-rp2040.config" katapult.uf2 ;;
+    katapult-mainboard)
+               build katapult-mainboard "$KATAPULT_DIR" "$HERE/katapult-stm32f401.config" deployer.bin
+               cp "$KATAPULT_DIR/out/katapult.bin" "$OUT/katapult-mainboard/" ;;
     all)       "$0" mainboard; "$0" toolhead ;;
     *) sed -n '2,10p' "$0"; exit 1 ;;
 esac
