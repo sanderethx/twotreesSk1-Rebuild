@@ -21,7 +21,7 @@ install -m 644 "$DIR/sk1-tela.service" /etc/systemd/system/sk1-tela.service
 systemctl daemon-reload
 systemctl enable --now sk1-tela.service
 
-# Moonraker: permite reiniciar o serviço pelo Mainsail (e tira o mksclient)
+# Moonraker: permite reiniciar o serviço pela interface web (e tira o mksclient)
 if [ -f "$ASVC" ]; then
     # limpa o arquivo: bytes nulos e espaços (sobras de um desligamento) e o mksclient
     tr -d '\000' < "$ASVC" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//; /^$/d; /^mksclient$/d' > "$ASVC.tmp"

@@ -1,7 +1,7 @@
 # TwoTrees SK1 — sistema modernizado
 
 Tudo o que é preciso para reinstalar e manter a SK1 com Armbian (Debian 13),
-Klipper, Moonraker e Mainsail atuais, com uma tela própria e aberta (sk1-tela).
+Klipper e Moonraker atuais, a Voyager UI como interface web e uma tela própria e aberta (sk1-tela).
 Só componentes nativos do Klipper/Moonraker ou de código aberto: nada fechado
 de fábrica e nenhuma extensão do Klipper fora do repositório oficial.
 
@@ -11,7 +11,7 @@ de fábrica e nenhuma extensão do Klipper fora do repositório oficial.
 | `tela/` | Tela nova: gerador das imagens (`assets.py`), projeto do editor, `sk1-tela.tft` e o cliente `cliente/sk1tela.py` (serviço `sk1-tela`) |
 | `config/` | `printer.cfg` dividido por assunto + `moonraker.conf` |
 | `system/` | Overlay da placa (tela, Wi-Fi AP6212, SPI), firmware do Wi-Fi, serviço de Wi-Fi do primeiro boot |
-| `scripts/` | `build_image.py` (imagem do cartão), `install.sh`, `harden.sh`, nginx do Mainsail |
+| `scripts/` | `build_image.py` (imagem do cartão), `install.sh`, `harden.sh`, `voyager-ui.sh` + nginx da Voyager UI |
 | `keys/` | `authorized_keys` (fora do git, crie a partir do `.exemplo`): suas chaves públicas SSH para o usuário `mks` |
 | `tests/` | Klipper em modo simulação com a configuração e as macros |
 | `docs/` | `instalacao.md`, `firmware.md`, `toolhead.md` |
@@ -22,7 +22,7 @@ Começar por `docs/instalacao.md`.
 
 - **Sistema:** Armbian oficial `mkspi`, Debian 13 trixie mínimo, kernel 6.18,
   com os overlays `rk3328-mkspi-disable-lcd-spi` (`ttyS1` = tela) e `sk1` (Wi-Fi, SPI). `ttyS0` = toolhead.
-- **Klipper/Moonraker/Mainsail:** upstream, sem modificações. Moonraker e Mainsail na última versão estável; o Klipper segue o `master` (a v0.13.0 não instala no Python 3.13 do Debian 13). O Moonraker de
+- **Klipper/Moonraker:** upstream, sem modificações. Moonraker na última versão estável; interface web: Voyager UI (versão fixa conferida pelo SHA-256, porta 80; o Mainsail foi retirado); o Klipper segue o `master` (a v0.13.0 não instala no Python 3.13 do Debian 13). O Moonraker de
   fábrica tinha patches (`gimage`/`simage`, cópia do pendrive), mas a tela não os usa.
 - **Placa-mãe** (STM32F401, cristal 8 MHz, bootloader de 32 KiB, USB): ver
   `firmware/mainboard-stm32f401.config`.

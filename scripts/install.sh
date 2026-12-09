@@ -5,7 +5,7 @@
 # copiado para /home/mks/sk1):
 #   sudo /opt/sk1/scripts/install.sh
 #
-# Só componentes nativos (Klipper, Moonraker, Mainsail) e abertos (timelapse,
+# Só componentes nativos (Klipper, Moonraker, Voyager UI) e abertos (timelapse,
 # Katapult, a tela sk1-tela deste repositório).
 #
 # Pode ser rodado de novo: cada etapa verifica o que já existe.
@@ -21,7 +21,6 @@ KLIPPER_REPO=https://github.com/Klipper3d/klipper.git
 MOONRAKER_REPO=https://github.com/Arksine/moonraker.git
 KATAPULT_REPO=https://github.com/Arksine/katapult.git
 TIMELAPSE_REPO=https://github.com/mainsail-crew/moonraker-timelapse.git
-MAINSAIL_ZIP=https://github.com/mainsail-crew/mainsail/releases/latest/download/mainsail.zip
 
 ARGS=("$@")
 [ $# -eq 0 ] || { sed -n '2,10p' "$0"; exit 1; }
@@ -64,7 +63,7 @@ if [ "$REPO" != "$H/sk1" ]; then
     exec "$H/sk1/scripts/install.sh" "${ARGS[@]}"
 fi
 usermod -aG sudo,dialout,tty,video $U
-chmod 755 $H          # nginx (www-data) precisa ler ~/mainsail
+chmod 755 $H          # nginx (www-data) precisa ler ~/voyager-ui
 install -d -m 700 -o $U -g $U $H/.ssh
 # keys/authorized_keys (fora do git): suas chaves públicas; sem ele o login por senha continua
 if [ -s "$REPO/keys/authorized_keys" ] && ! grep -qF -f "$REPO/keys/authorized_keys" $H/.ssh/authorized_keys 2>/dev/null; then
@@ -151,7 +150,7 @@ step "Moonraker (instalador oficial)"
 clone $MOONRAKER_REPO $H/moonraker
 checkout_latest_tag $H/moonraker
 as_mks "$H/moonraker/scripts/install-moonraker.sh -d $PD -c $PD/config/moonraker.conf"
-# Serviços que o Moonraker pode reiniciar a pedido do Mainsail
+# Serviços que o Moonraker pode reiniciar a pedido da interface web
 ASVC=$PD/moonraker.asvc
 for s in klipper moonraker sk1-tela crowsnest; do
     grep -qx "$s" $ASVC 2>/dev/null || echo "$s" >> $ASVC
@@ -172,18 +171,9 @@ clone $KATAPULT_REPO $H/katapult
 
 # ---------------------------------------------------------------------------
 # ---------------------------------------------------------------------------
-step "Mainsail + nginx"
-TMP=$(mktemp -d)
-curl -fsSL -o "$TMP/mainsail.zip" $MAINSAIL_ZIP
-rm -rf $H/mainsail && install -d -o $U -g $U $H/mainsail
-unzip -q "$TMP/mainsail.zip" -d $H/mainsail && chown -R $U:$U $H/mainsail
-rm -rf "$TMP"
-install -m 644 "$REPO/scripts/nginx-mainsail.conf" /etc/nginx/sites-available/mainsail
-ln -sfn /etc/nginx/sites-available/mainsail /etc/nginx/sites-enabled/mainsail
-rm -f /etc/nginx/sites-enabled/default
-nginx -t
+step "Voyager UI + nginx (porta 80)"
 systemctl enable --now nginx
-systemctl reload nginx
+"$REPO/scripts/voyager-ui.sh"
 
 # ---------------------------------------------------------------------------
 step "Tela (sk1-tela)"
@@ -205,10 +195,10 @@ cat <<EOF
 Versões:
   Klipper   $(git -C $H/klipper describe --tags --always)
   Moonraker $(git -C $H/moonraker describe --tags --always)
-  Mainsail  $(cat $H/mainsail/.version 2>/dev/null || echo '?')
+  Voyager   $(grep -o '"version":"[^"]*"' $H/voyager-ui/release_info.json 2>/dev/null || echo '?')
 
 Próximos passos:
   1. Reinicie (ativa a UART1 da tela):  sudo reboot
   2. Grave os firmwares das placas:     docs/firmware.md
-  3. Acesse o Mainsail:                  http://$(hostname -I | awk '{print $1}')/
+  3. Acesse a Voyager UI:               http://$(hostname -I | awk '{print $1}')/
 EOF

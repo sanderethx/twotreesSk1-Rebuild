@@ -8,7 +8,7 @@ Compilar na impressora (ou no PC, com o mesmo Klipper):
 ~/sk1/firmware/build_fw.sh toolhead    # out/toolhead/klipper.bin
 ```
 
-Sempre com a impressora **parada**. Depois de atualizar o Klipper pelo Mainsail,
+Sempre com a impressora **parada**. Depois de atualizar o Klipper pela interface web,
 recompilar e regravar as duas placas.
 
 ## Toolhead (T1 THR V1.0, RP2040)

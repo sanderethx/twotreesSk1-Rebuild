@@ -1,6 +1,6 @@
 # Calibrações e ajustes no OrcaSlicer
 
-Tudo com recursos nativos do Klipper. Rode os comandos pelo console do Mainsail.
+Tudo com recursos nativos do Klipper. Rode os comandos pelo console da interface web (Voyager UI).
 
 ## OrcaSlicer: perfil da impressora
 
@@ -115,7 +115,7 @@ que saiu o 0,08 do PLA Plus).
      /tmp/raw_data_axis=1.000,-1.000_correia_b.csv \
      -o ~/printer_data/config/correias.png
    ```
-3. Abra `correias.png` pelo Mainsail (pasta de configuração). As duas curvas
+3. Abra `correias.png` pela interface web (pasta de configuração). As duas curvas
    devem ter o pico na mesma frequência; se não, ajuste a tensão da correia
    com o pico mais baixo até coincidirem.
 

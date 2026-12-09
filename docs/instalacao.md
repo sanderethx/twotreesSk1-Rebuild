@@ -62,8 +62,8 @@ sudo reboot
 
 O `install.sh` copia o repositório para `/home/mks/sk1` e:
 - confere os ajustes da placa (`system/board-setup.sh`);
-- instala Klipper (master), Moonraker na última versão estável (tag), Mainsail (release
-  estável), timelapse e Katapult (ferramenta);
+- instala Klipper (master), Moonraker na última versão estável (tag), Voyager UI (porta 80,
+  versão conferida pelo SHA-256), timelapse e Katapult (ferramenta);
 - cria `~/printer_data` com a configuração deste repositório;
 - instala a tela (`sk1-tela`, com o Pillow no `klippy-env`);
 - liga os registros persistentes e o watchdog (`system/logs-watchdog.sh`);
@@ -76,7 +76,7 @@ Ver `firmware.md`. Até gravar as placas, o Klipper novo não conecta a elas
 
 ## 6. Conferir
 
-- Mainsail em `http://IP/`, Klipper "Ready", temperaturas dos 3 processadores.
+- Voyager UI em `http://IP/`, Klipper "Ready", temperaturas dos 3 processadores.
 - Tela: página inicial, temperaturas, mover eixos, lista de arquivos.
 - `G28`, `Z_TILT_ADJUST`, `BED_MESH_CALIBRATE ADAPTIVE=1`, impressão de teste.
 

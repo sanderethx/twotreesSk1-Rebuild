@@ -579,7 +579,7 @@ def page_teclado(a):
 def page_sistema(a):
     p = Page(a)
     topbar(p, "Sistema", "ligada há 3 h 12 min")
-    info = (("Klipper", "v0.13.0-809"), ("Moonraker", "v0.11.0"), ("Mainsail", "v2.19.0"),
+    info = (("Klipper", "v0.13.0-809"), ("Moonraker", "v0.11.0"), ("Voyager UI", "v0.38.78"),
             ("Tela", "sk1-tela 1.0"), ("Sistema", "Armbian 26.11 · Debian 13"),
             ("Processadores", "host 44° · placa 32° · cabeçote 28°"))
     p.box(8, 30, 284, 234)
