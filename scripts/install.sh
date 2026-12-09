@@ -182,6 +182,10 @@ as_mks "$H/klippy-env/bin/pip install -q pillow"
 "$REPO/tela/cliente/instalar.sh"
 
 # ---------------------------------------------------------------------------
+step "Retomada de impressão (sk1-retomada)"
+"$H/sk1/retomada/instalar.sh"
+
+# ---------------------------------------------------------------------------
 step "Registros persistentes e watchdog"
 "$REPO/system/logs-watchdog.sh"
 

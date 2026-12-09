@@ -13,8 +13,9 @@ de fábrica e nenhuma extensão do Klipper fora do repositório oficial.
 | `system/` | Overlay da placa (tela, Wi-Fi AP6212, SPI), firmware do Wi-Fi, serviço de Wi-Fi do primeiro boot |
 | `scripts/` | `build_image.py` (imagem do cartão), `install.sh`, `harden.sh`, `voyager-ui.sh` + nginx da Voyager UI |
 | `keys/` | `authorized_keys` (fora do git, crie a partir do `.exemplo`): suas chaves públicas SSH para o usuário `mks` |
-| `tests/` | Klipper em modo simulação com a configuração e as macros |
-| `docs/` | `instalacao.md`, `firmware.md`, `toolhead.md` |
+| `retomada/` | Serviço `sk1-retomada`: continua a impressão depois de queda de energia ou erro (`docs/retomada.md`) |
+| `tests/` | Klipper em modo simulação com a configuração e as macros; teste do gerador da retomada |
+| `docs/` | `instalacao.md`, `firmware.md`, `toolhead.md`, `retomada.md` |
 
 Começar por `docs/instalacao.md`.
 
