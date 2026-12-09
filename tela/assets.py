@@ -691,7 +691,15 @@ def alerta_z(p):
             (("descartar", "Descartar", PANEL2, TEXT), ("salvar", "Salvar", A, BG)), A)
 
 
-PAGINAS_EXTRAS = (("zoffset", zoffset), ("alerta_z", alerta_z))
+def alerta_retomar(p):
+    """Ao ligar, depois de travamento/erro/queda de energia: o sk1-retomada gerou o RETOMAR_*."""
+    dialogo(p, inicio, "Impressão interrompida",
+            ("SantaSplit4_PETG_1h15m", "Parou na camada 54 de 134 (Z 10,80 mm).",
+             "Confira se a peça está firme na mesa.", "Depois toque em Retomar impressão."),
+            (("descartar", "Descartar", PANEL2, TEXT), ("retomar", "Retomar impressão", A, BG)), (255, 170, 60))
+
+
+PAGINAS_EXTRAS = (("zoffset", zoffset), ("alerta_z", alerta_z), ("alerta_retomar", alerta_retomar))
 
 
 def extras():

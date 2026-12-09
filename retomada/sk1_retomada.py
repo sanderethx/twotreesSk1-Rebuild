@@ -573,7 +573,7 @@ def gera(est, maq, saida_dir=None):
         os.fsync(out.fileno())
     os.replace(tmp, destino)
     return destino, dict(ponto=ponto, offset=offset, fonte=fonte, avisos=avisos, z=z_res,
-                         camada=st["camada"], xy=(st["x"], st["y"]))
+                         camada=st["camada"], total=st["total"], xy=(st["x"], st["y"]))
 
 
 # ---------------------------------------------------------------- dados da máquina
@@ -618,7 +618,8 @@ def gera_e_avisa(est):
         log.error("não gerou a retomada: %s", e)
         gcode_resposta(f"Retomada: nao foi possivel gerar ({e})")
         return False
-    est["gerado"] = os.path.basename(destino)
+    # a tela (sk1-tela) lê estes campos para oferecer a retomada
+    est.update(gerado=os.path.basename(destino), camada=info["camada"], total=info["total"], z=info["z"])
     grava_json(ESTADO, est)
     log.info("gerado %s: %s", destino, info)
     gcode_resposta(f"Impressao interrompida: para continuar, imprima {os.path.basename(destino)}")
