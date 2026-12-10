@@ -1,7 +1,8 @@
 #!/bin/bash
 # Atualiza o Klipper das duas placas (placa-mãe STM32 e toolhead RP2040) pelo
 # Katapult, sem cartão, botões ou abrir nada. Usar depois de atualizar o Klipper
-# do host (pela interface web), com a impressora PARADA.
+# do host (pela interface web), com a impressora PARADA. O serviço sk1-atualiza-mcus
+# (sk1_atualiza_mcus.py) roda este script sozinho ou pela macro ATUALIZAR_PLACAS.
 #
 # Uso (na impressora, usuário mks, sem sudo):
 #   bash ~/sk1/firmware/atualiza_mcus.sh
@@ -20,6 +21,8 @@ nice "$HERE/build_fw.sh" all
 
 echo "==> parando o Klipper"
 curl -s -X POST "$API/machine/services/stop?service=klipper" >/dev/null
+# se algo falhar daqui em diante, o Klipper volta a ser ligado mesmo assim
+trap 'curl -s -X POST "$API/machine/services/start?service=klipper" >/dev/null' EXIT
 sleep 3
 
 echo "==> toolhead (RP2040, /dev/ttyS0)"

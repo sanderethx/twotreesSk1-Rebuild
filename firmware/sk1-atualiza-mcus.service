@@ -1,0 +1,18 @@
+[Unit]
+Description=TwoTrees SK1: grava o Klipper nas placas quando o host é atualizado (sk1-atualiza-mcus)
+After=moonraker.service
+Wants=moonraker.service
+
+[Service]
+Type=simple
+User=mks
+Group=mks
+ExecStart=/usr/bin/python3 -u /home/mks/sk1/firmware/sk1_atualiza_mcus.py
+Restart=always
+RestartSec=10
+Nice=10
+# se o serviço for reiniciado no meio de uma gravação, a gravação não é interrompida
+KillMode=process
+
+[Install]
+WantedBy=multi-user.target

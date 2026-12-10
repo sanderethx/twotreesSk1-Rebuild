@@ -186,6 +186,10 @@ step "Retomada de impressão (sk1-retomada)"
 "$H/sk1/retomada/instalar.sh"
 
 # ---------------------------------------------------------------------------
+step "Atualização automática das placas (sk1-atualiza-mcus)"
+"$H/sk1/firmware/instalar_servico.sh"
+
+# ---------------------------------------------------------------------------
 step "Registros persistentes e watchdog"
 "$REPO/system/logs-watchdog.sh"
 "$REPO/system/watchdog-reset.sh"

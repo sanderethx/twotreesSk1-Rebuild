@@ -16,6 +16,28 @@ um comando faz tudo, sem cartão, botões ou abrir nada:
 bash ~/sk1/firmware/atualiza_mcus.sh   # compila, grava toolhead e placa-mãe, religa o Klipper
 ```
 
+### Automático: serviço sk1-atualiza-mcus
+
+O serviço `sk1-atualiza-mcus` (`firmware/sk1_atualiza_mcus.py`, usuário mks, sem sudo)
+roda esse script sozinho:
+
+- **Depois de atualizar o Klipper pela Voyager**: quando a versão do host fica diferente
+  da das placas por 1 min, ele grava as duas, mas só com a impressora parada, sem aquecer e
+  sem outra atualização em curso. Funciona também se o Klipper voltar em erro por causa das
+  placas antigas; nesse caso, vale a última versão lida delas.
+- **Macro `ATUALIZAR_PLACAS`** (`config/macros/atualiza-placas.cfg`): pede a gravação na
+  hora. Ela recusa se houver uma impressão em andamento ou pausada.
+
+A gravação demora uns 3 min, com o Klipper desligado. O resultado aparece no console
+(`sk1-atualiza: placas gravadas ...`) e em `logs/atualiza-mcus.log`. Se falhar, ele não
+tenta de novo sozinho para a mesma versão: repita pela macro. Se algo der errado no
+meio, o script religa o Klipper mesmo assim.
+
+```bash
+sudo bash ~/sk1/firmware/instalar_servico.sh       # instala (depois: RESTART no console)
+python3 ~/sk1/firmware/sk1_atualiza_mcus.py --status  # versões e decisão, sem gravar
+```
+
 ## Toolhead (T1 THR V1.0, RP2040)
 
 ### Primeira vez: copiar o original e gravar o Katapult (pela barra USB)
