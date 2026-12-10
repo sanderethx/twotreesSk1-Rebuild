@@ -6,7 +6,7 @@
 #    e o disco estava em 97%. Também instala um gancho que apaga os .deb depois de cada
 #    instalação, para não acumular de novo. A atualização pela Voyager continua igual.
 # 2. Apaga os caches de download do pip/uv do usuário mks (refeitos se precisar).
-# 3. Compacta (gzip) os klippy.log antigos, sem apagar nenhum.
+# 3. Apaga os logs antigos já rodados (klippy.log.DATA, moonraker.log.DATA); os atuais ficam.
 #
 # Uso (na impressora): sudo bash ~/sk1/system/limpa-disco.sh
 set -euo pipefail
@@ -25,9 +25,8 @@ EOF
 echo "== caches do pip/uv"
 rm -rf $H/.cache/pip $H/.cache/uv
 
-echo "== klippy.log antigos (gzip)"
-find $H/printer_data/logs -maxdepth 1 -name 'klippy.log.20*' ! -name '*.gz' -mtime +0 -print -exec nice gzip -9 {} \;
-chown mks:mks $H/printer_data/logs/klippy.log.*.gz 2>/dev/null || true
+echo "== logs antigos"
+find $H/printer_data/logs -maxdepth 1 \( -name "klippy.log.20*" -o -name "moonraker.log.20*" \) -print -delete
 
 sync
 depois=$(df --output=used -B1M / | tail -1)
