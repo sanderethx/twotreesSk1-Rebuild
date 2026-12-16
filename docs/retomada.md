@@ -89,6 +89,15 @@ O `retomada.cfg` também liga o `[force_move]`. Sem ele, o Klipper não conhece 
 Nesse caso, a retomada para logo no início com "Must home axis first". Isso aconteceu de fato
 até 2026-12-16.
 
+O `G28 X Y` da SK1 (`homing_override`) zera o Z (`set_position_z: 0`) e desce a mesa 5 mm.
+Por isso o `RETOMAR_…` informa a altura de novo logo depois dele. Sem isso, a sonda desce
+pouco e para com "No trigger on probe after full movement".
+
+Se uma tentativa de retomada parar depois de mover a mesa, a altura em que a mesa ficou
+muda. Nesse caso, grave em `estado.json` um `"z_mesa"`, que tem de ser um limite por cima:
+a altura antiga mais o que a mesa desceu, menos o que ela subiu. Depois rode
+`sk1_retomada.py --gerar`.
+
 ## Limites
 
 - A posição gravada pode ter até ~5 s de atraso, e o Klipper lê o arquivo ~2 s à frente

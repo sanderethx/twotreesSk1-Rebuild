@@ -65,6 +65,7 @@ BICO_ESPERA = 150        # °C do bico enquanto a mesa aquece (não escorre)
 PURGA_MM = 40.0
 PURGA_E = 12.0
 RETRAI = 0.8
+HOMING_DESCE = 5.0       # mm que o homing_override da SK1 desce a mesa em todo G28 (G91; G1 Z5)
 
 log = logging.getLogger("retomada")
 
@@ -451,7 +452,10 @@ def gera(est, maq, saida_dir=None):
     z_topo = max(est.get("z_max", 0.0), z_res, st["z_camada"] or 0)
     (xmin, ymin), (xmax, ymax) = maq["limites"]
     zmax = maq["zmax"]
-    sobe = max(0.0, min(10.0, zmax - z_topo - 7))    # + 5 mm do homing_override
+    # Altura em que a mesa está agora: a do fim da impressão ou, depois de uma tentativa de
+    # retomada que parou no meio, a informada em "z_mesa" (sempre um limite por cima).
+    z_mesa = max(z_topo, est.get("z_mesa") or 0.0)
+    sobe = max(0.0, min(10.0, zmax - z_mesa - 7 - HOMING_DESCE))
     bx, by = ponto["bico"]
     vent = est.get("ventilador")
     vent_s = round(vent * 255) if vent is not None else (st["vent"] if st["vent"] is not None else 0)
@@ -492,10 +496,13 @@ def gera(est, maq, saida_dir=None):
             a(f"SET_FAN_SPEED FAN={nome} SPEED={v:.2f}")
     # A mesa da SK1 não cai sem os motores: continua onde parou, com o bico logo acima da
     # peça. Desce a mesa antes de andar em X/Y (o homing_override desce mais 5 mm).
-    a(f"SET_KINEMATIC_POSITION Z={z_topo:.3f}")
+    a(f"SET_KINEMATIC_POSITION Z={z_mesa:.3f}")
     a("G90")
-    a(f"G1 Z{z_topo + sobe:.3f} F300")
+    a(f"G1 Z{z_mesa + sobe:.3f} F300")
     a("G28 X Y")
+    # O homing_override zera o Z (set_position_z: 0) e desce a mesa mais 5 mm: informa de novo
+    # a altura real, senão a sonda desce pouco e não encosta na mesa.
+    a(f"SET_KINEMATIC_POSITION Z={z_mesa + sobe + HOMING_DESCE:.3f}")
     a("G90")
     a(f"G1 X{bx:.2f} Y{by:.2f} F6000")
     a(f"M190 S{mesa:g}")

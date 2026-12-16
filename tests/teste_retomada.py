@@ -80,6 +80,14 @@ def caso(nome, caixa, camadas, espera):
         z_ini = f"SET_KINEMATIC_POSITION Z={camadas * 0.1:.3f}"
         confere(txt.index(z_ini) < txt.index("G1 Z") < txt.index("G28 X Y") < txt.index("PROBE"),
                 "desce a mesa a partir da altura da peça antes do home de X/Y")
+        # o homing_override zera o Z e desce 5 mm: a altura tem de ser informada de novo
+        linhas = txt.splitlines()
+        i28 = linhas.index("G28 X Y")
+        z0 = camadas * 0.1
+        sobe = float(next(l for l in linhas if l.startswith("G1 Z")).split()[1][1:]) - z0
+        confere(linhas[i28 + 1] == f"SET_KINEMATIC_POSITION Z={z0 + sobe + R.HOMING_DESCE:.3f}"
+                and linhas.index(linhas[i28 + 1]) < linhas.index("PROBE SAMPLES=1"),
+                "reinforma o Z depois do G28 X Y (set_position_z: 0 + 5 mm)")
         confere("Z_TILT" not in txt and "SET_TMC_CURRENT" not in txt, "sem Z_TILT (a mesa não cai)")
         confere("BED_MESH_CLEAR" in txt and "EXCLUDE_OBJECT_START NAME=caixa" in txt, "malha limpa, objeto ativo")
         if "y_min" in espera:
