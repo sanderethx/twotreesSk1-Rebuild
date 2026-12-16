@@ -84,6 +84,11 @@ Rode `CALIBRAR_RETOMADA` com a mesa vazia. A macro:
 Sem essa malha a retomada ainda funciona: a altura do ponto livre vem da borda da malha da
 impressão, e o arquivo avisa para conferir a primeira camada.
 
+O `retomada.cfg` também liga o `[force_move]`. Sem ele, o Klipper não conhece o
+`SET_KINEMATIC_POSITION`, que o `RETOMAR_…` usa para informar a altura em que a mesa parou.
+Nesse caso, a retomada para logo no início com "Must home axis first". Isso aconteceu de fato
+até 2026-12-16.
+
 ## Limites
 
 - A posição gravada pode ter até ~5 s de atraso, e o Klipper lê o arquivo ~2 s à frente
