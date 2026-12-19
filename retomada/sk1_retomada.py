@@ -144,7 +144,7 @@ def varre(caminho, ate):
     st = dict(x=None, y=None, z=None, f=None, e_abs=False, abs_xyz=True, e=0.0,
               retraido=False, bico=None, mesa=None, vent=None, vent_p2=None, vent_p3=None, vel={}, m204=None, pa=None,
               m220=None, m221=None, objetos=[], objeto=None, camada=None, total=None,
-              z_camada=None, caixa=[math.inf, math.inf, -math.inf, -math.inf],
+              z_camada=None, caixa=[math.inf, math.inf, -math.inf, -math.inf], z_imp=0.0,
               start_print={})
     with open(caminho, "rb") as f:
         lido = 0
@@ -176,6 +176,8 @@ def varre(caminho, ate):
                         st["retraido"] = True
                     elif de > 0:
                         st["retraido"] = False
+                        if st["z"] is not None:
+                            st["z_imp"] = max(st["z_imp"], st["z"])
                         if st["x"] is not None and st["y"] is not None:
                             c = st["caixa"]
                             c[0], c[1] = min(c[0], st["x"]), min(c[1], st["y"])
@@ -328,7 +330,7 @@ class Malha:
 
 def malha_da_impressao(est):
     bm = est.get("malha") or {}
-    if bm.get("probed_matrix") and bm.get("mesh_min"):
+    if bm.get("probed_matrix") and bm["probed_matrix"][0] and bm.get("mesh_min"):
         return Malha(bm["probed_matrix"], *bm["mesh_min"], *bm["mesh_max"])
     return None
 
@@ -412,7 +414,9 @@ def gera(est, maq, saida_dir=None):
 
     pols = poligonos(st)
     m_imp, m_ref = malha_da_impressao(est), malha_referencia(maq)
-    altura = max(est.get("z_max", 0.0), st["z"], st["z_camada"] or 0)
+    # altura da PEÇA = Z dos movimentos que extrudaram (z_max do estado é a posição física
+    # e inclui a descida da mesa no PAUSE: uma peça baixa pareceria alta)
+    altura = max(st["z_imp"], st["z_camada"] or 0)
     ponto = escolhe_ponto(maq, pols, [m_imp, m_ref], altura)
     if not ponto:
         raise RuntimeError("sem ponto livre na mesa para medir o Z (a viga do X ou o cabecote bateria na peca)")

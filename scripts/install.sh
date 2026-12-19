@@ -193,6 +193,7 @@ step "Atualização automática das placas (sk1-atualiza-mcus)"
 step "Registros persistentes e watchdog"
 "$REPO/system/logs-watchdog.sh"
 "$REPO/system/watchdog-reset.sh"
+"$REPO/system/cpuidle-raso.sh"
 
 # ---------------------------------------------------------------------------
 step "Ajustes do sistema"
