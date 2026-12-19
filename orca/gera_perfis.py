@@ -65,7 +65,8 @@ MAQUINA_JSON = {
     "auxiliary_fan": "1",                     # M106 P2 -> Side_fan
     "support_air_filtration": "1",            # M106 P3 -> Filter_fan
     "z_hop": ["0.3"],
-    "wipe": ["0"],                            # ajustes do próprio usuário no Orca (2026-10-26)
+    "z_hop_types": ["Slope Lift"],            # rampa: não puxa o fio para cima (fios, 2026-12-19)
+    "wipe": ["1"],                            # limpa o bico na parede antes de viajar (fios, 2026-12-19)
     "retract_when_changing_layer": ["0"],
 }
 
@@ -140,12 +141,13 @@ FILAMENTOS = {
         "filament_density": ["1.24"],
         "filament_flow_ratio": ["1.03"],          # calibrado: YOLO +0,05 e Passo 1 +5 (2026-10-25)
         "enable_pressure_advance": ["1"],
-        "pressure_advance": ["0.08"],             # calibrado: PA Pattern 0,04–0,12 (2026-10-25)
+        "pressure_advance": ["0.056"],            # calibrado: PA Line 0–0,1, faixa boa 0,048–0,064 (2026-12-19)
+        "filament_retraction_length": ["0.8"],    # torre de retração 0,4–1,6: acima de 0,8 não melhora (2026-12-19)
         "filament_cost": ["100"],
         "filament_max_volumetric_speed": ["13"],   # teste falhou a 17,5; 16 travou em camadas sólidas longas (2026-10-26)
-        "nozzle_temperature": ["220"],
-        "nozzle_temperature_initial_layer": ["230"],
-        "nozzle_temperature_range_low": ["200"],
+        "nozzle_temperature": ["205"],            # torre 230–190: fios de 210 para cima (2026-12-19)
+        "nozzle_temperature_initial_layer": ["215"],
+        "nozzle_temperature_range_low": ["195"],
         "nozzle_temperature_range_high": ["230"],
         "additional_cooling_fan_speed": ["50"],      # lateral: máxima (PLA)
         "support_material_interface_fan_speed": ["100"],  # interface do suporte bem resfriada: solta fácil
